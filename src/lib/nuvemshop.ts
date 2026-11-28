@@ -4,8 +4,7 @@
  */
 import type { FormaPagamento, Venda } from "./types";
 import { margemDoItem } from "./calc";
-
-const BASE = "https://api.tiendanube.com/v1";
+import { INTEGRACAO } from "@/config/negocio";
 
 type PedidoApi = {
   id: number;
@@ -20,9 +19,8 @@ type PedidoApi = {
 
 function credenciais() {
   const token = process.env.NUVEMSHOP_TOKEN;
-  const loja = process.env.NUVEMSHOP_STORE_ID;
-  if (!token || !loja) throw new Error("NUVEMSHOP_TOKEN / NUVEMSHOP_STORE_ID ausentes");
-  return { token, loja };
+  if (!token) throw new Error("NUVEMSHOP_TOKEN ausente");
+  return { token, loja: INTEGRACAO.nuvemshopStoreId };
 }
 
 function formaPagamento(p: PedidoApi): FormaPagamento {
@@ -65,7 +63,9 @@ export async function buscarPedidos(desde: string): Promise<Venda[]> {
   const vendas: Venda[] = [];
 
   for (let pagina = 1; pagina <= 10; pagina++) {
-    const url = new URL(`${BASE}/${loja}/orders`);
+    const url = new URL(
+      `https://api.tiendanube.com/${INTEGRACAO.nuvemshopApiVersion}/${loja}/orders`
+    );
     url.searchParams.set("created_at_min", `${desde}T00:00:00-03:00`);
     url.searchParams.set("per_page", "50");
     url.searchParams.set("page", String(pagina));
@@ -73,6 +73,9 @@ export async function buscarPedidos(desde: string): Promise<Venda[]> {
 
     const res = await fetch(url, {
       headers: {
+        // app sob medida aceita Authorization; o formato antigo continua
+        // valendo nas versoes v1 - mandar os dois cobre as duas
+        Authorization: `Bearer ${token}`,
         Authentication: `bearer ${token}`,
         "User-Agent": "Painel Lisboa Moda (contato@lisboamoda.com.br)",
         "Content-Type": "application/json",

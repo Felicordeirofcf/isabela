@@ -33,12 +33,26 @@ Com `USAR_MOCK=1` não chama API nenhuma — o layout fica pronto sem token.
 | `PAINEL_SENHA` | sim | A senha que a Isabella digita. |
 | `SESSION_SECRET` | sim | Assina o cookie. `openssl rand -hex 32`. |
 | `USAR_MOCK` | sim | `1` = exemplo, `0` = dados reais. |
-| `NUVEMSHOP_TOKEN` | com `USAR_MOCK=0` | Token do app na Nuvemshop. |
-| `NUVEMSHOP_STORE_ID` | com `USAR_MOCK=0` | Id numérico da loja. |
+| `NUVEMSHOP_TOKEN` | com `USAR_MOCK=0` | Token do aplicativo sob medida. |
+| `NUVEMSHOP_STORE_ID` | não | Id da loja. Já embutido no config: `8441939`. |
 | `NUVEMSHOP_WEBHOOK_SECRET` | não | Valida a assinatura do webhook. |
 | `META_ACCESS_TOKEN` | com `USAR_MOCK=0` | Token de longa duração com `ads_read`. |
 | `META_API_VERSION` | não | Padrão `v21.0`. |
 | `CRON_SECRET` | não | A Vercel preenche sozinha; protege a rota do cron. |
+
+## De onde sai o token da Nuvemshop
+
+Não precisa do Portal de Parceiros nem de OAuth. No painel da própria
+loja: **Aplicativos → Aplicativos sob medida → Criar**. O app
+`Painel de Vendas e Anuncios` já está criado, com uma única permissão:
+**Ler pedidos**. Para pegar a chave: clicar no nome do app → *Revelar* →
+*Copiar token*.
+
+O token completo aparece **uma vez só**. Se perder, é revogar e gerar
+outro em *Gerar novo token* — e trocar o valor na Vercel.
+
+Limite da API: 2 requisições por segundo. O painel usa muito menos que
+isso.
 
 ## Segurança
 
@@ -65,8 +79,12 @@ Com `USAR_MOCK=1` não chama API nenhuma — o layout fica pronto sem token.
 - **Criativo vencedor** é quem traz a venda mais barata. Sem nenhuma venda,
   é quem traz o checkout mais barato. Sem checkout nenhum, não há
   vencedor — o painel não premia quem só gastou.
-- **Se uma API cair, o painel não quebra:** mostra o que conseguiu e
-  registra o aviso no rodapé.
+- **Dois caches, duas velocidades.** Vendas valem 60 s (a Nuvemshop
+  responde na hora); anúncios valem 15 min (a Meta demora para fechar os
+  números de qualquer jeito). Por isso o webhook é um atalho, não a
+  espinha dorsal: se ele falhar, o painel atrasa 1 minuto, não um dia.
+- **Se uma API cair, o painel não quebra:** mostra o último dado bom que
+  tinha em cache e registra o aviso no rodapé.
 
 ## Deploy na Vercel
 

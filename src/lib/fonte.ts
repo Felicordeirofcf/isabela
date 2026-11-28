@@ -9,7 +9,7 @@
  * de erro.
  */
 import { INTEGRACAO } from "@/config/negocio";
-import type { DadosPainel, Venda } from "./types";
+import type { Anuncio, DadosPainel, Venda } from "./types";
 import {
   classificarResultado,
   diaDe,
@@ -35,21 +35,73 @@ export function usandoMock(): boolean {
   return process.env.USAR_MOCK !== "0";
 }
 
-type Cache = { dados: DadosPainel; expiraEm: number };
-let cache: Cache | null = null;
+/**
+ * Dois caches, com validades diferentes:
+ * - vendas: 60 s. A Nuvemshop responde na hora, entao a venda aparece no
+ *   painel quase junto com o "pedido recebido" no celular dela.
+ * - anuncios: 15 min. A Meta leva 15 a 60 min para fechar os numeros;
+ *   bater mais que isso so gasta chamada sem trazer dado novo.
+ *
+ * Com isso o webhook deixa de ser essencial: e um atalho, nao a espinha
+ * dorsal. Se ele falhar, o painel atrasa 1 minuto, nao um dia.
+ */
+type Cache<T> = { dados: T; expiraEm: number };
+
+let cacheVendas: Cache<Venda[]> | null = null;
+let cacheAnuncios: Cache<{ anuncios: Anuncio[]; gastoHoje: number; em: string }> | null =
+  null;
+let cacheMock: Cache<DadosPainel> | null = null;
 
 export function invalidarCache() {
-  cache = null;
+  cacheVendas = null;
+  cacheMock = null;
 }
 
-export async function obterPainel(): Promise<DadosPainel> {
-  if (cache && cache.expiraEm > Date.now()) return cache.dados;
-  const dados = usandoMock() ? montarMock() : await montarReal();
-  cache = {
+async function vendasComCache(
+  avisos: string[]
+): Promise<Venda[]> {
+  if (cacheVendas && cacheVendas.expiraEm > Date.now()) return cacheVendas.dados;
+  const { buscarPedidos } = await import("./nuvemshop");
+  const dados = await buscarPedidos(ultimosDias(14)[0]).catch((e: Error) => {
+    avisos.push(`Vendas: ${e.message}`);
+    return cacheVendas?.dados ?? [];
+  });
+  cacheVendas = {
+    dados,
+    expiraEm: Date.now() + INTEGRACAO.intervaloVendasSeg * 1000,
+  };
+  return dados;
+}
+
+async function anunciosComCache(avisos: string[]) {
+  if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) return cacheAnuncios.dados;
+  const { anunciosDaSemana, gastoDeHoje } = await import("./meta");
+  const [anuncios, gastoHoje] = await Promise.all([
+    anunciosDaSemana().catch((e: Error) => {
+      avisos.push(`Anuncios: ${e.message}`);
+      return cacheAnuncios?.dados.anuncios ?? [];
+    }),
+    gastoDeHoje().catch((e: Error) => {
+      avisos.push(`Gasto de hoje: ${e.message}`);
+      return cacheAnuncios?.dados.gastoHoje ?? 0;
+    }),
+  ]);
+  const dados = { anuncios, gastoHoje, em: new Date().toISOString() };
+  cacheAnuncios = {
     dados,
     expiraEm: Date.now() + INTEGRACAO.intervaloAnunciosMin * 60000,
   };
   return dados;
+}
+
+export async function obterPainel(): Promise<DadosPainel> {
+  if (usandoMock()) {
+    if (cacheMock && cacheMock.expiraEm > Date.now()) return cacheMock.dados;
+    const dados = montarMock();
+    cacheMock = { dados, expiraEm: Date.now() + 60000 };
+    return dados;
+  }
+  return montarReal();
 }
 
 function montar(
@@ -129,26 +181,14 @@ function montarMock(): DadosPainel {
 }
 
 async function montarReal(): Promise<DadosPainel> {
-  const { buscarPedidos } = await import("./nuvemshop");
-  const { anunciosDaSemana, gastoDeHoje } = await import("./meta");
-
   const dias14 = ultimosDias(14);
   const avisos: string[] = [];
 
-  const [pedidos, gastoHoje, anuncios] = await Promise.all([
-    buscarPedidos(dias14[0]).catch((e: Error) => {
-      avisos.push(`Vendas: ${e.message}`);
-      return [] as Venda[];
-    }),
-    gastoDeHoje().catch((e: Error) => {
-      avisos.push(`Gasto de hoje: ${e.message}`);
-      return 0;
-    }),
-    anunciosDaSemana().catch((e: Error) => {
-      avisos.push(`Anuncios: ${e.message}`);
-      return [];
-    }),
+  const [pedidos, dadosAnuncio] = await Promise.all([
+    vendasComCache(avisos),
+    anunciosComCache(avisos),
   ]);
+  const { anuncios, gastoHoje } = dadosAnuncio;
 
   // serie de 14 dias montada das vendas reais; o gasto por dia vem rateado
   // do total da semana quando a Meta responde, 0 quando nao responde
@@ -166,5 +206,8 @@ async function montarReal(): Promise<DadosPainel> {
 
   const ultimas = pedidos.slice(0, 10);
 
-  return montar(pedidos, gastoHoje, anuncios, serie, ultimas, avisos, false);
+  const painel = montar(pedidos, gastoHoje, anuncios, serie, ultimas, avisos, false);
+  // a hora mostrada no rodape e a da leitura da Meta, nao a de agora
+  painel.atualizadoEm = dadosAnuncio.em;
+  return painel;
 }

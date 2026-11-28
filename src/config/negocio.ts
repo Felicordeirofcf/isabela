@@ -80,6 +80,13 @@ export const FAIXA_RESULTADO = {
 export const INTEGRACAO = {
   /** Intervalo de atualizacao dos dados de anuncio (minutos) */
   intervaloAnunciosMin: 15,
+  /** Intervalo de atualizacao das vendas (segundos) - a Nuvemshop e
+      instantanea, nao faz sentido segurar venda por 15 min */
+  intervaloVendasSeg: 60,
+  /** Id numerico da loja na Nuvemshop (nao e segredo) */
+  nuvemshopStoreId: process.env.NUVEMSHOP_STORE_ID ?? "8441939",
+  /** Versao da API da Nuvemshop */
+  nuvemshopApiVersion: process.env.NUVEMSHOP_API_VERSION ?? "v1",
   /** Conta de anuncios da Meta */
   metaAdAccountId: "1890300862351890",
   /** Pixel da Meta */
