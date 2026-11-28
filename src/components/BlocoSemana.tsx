@@ -78,7 +78,9 @@ export default function BlocoSemana({
           </span>
           <span className="apoio">
             {cpv === null
-              ? "sem vendas na semana"
+              ? semana.gasto === null
+                ? "não consegui ler o gasto"
+                : "sem vendas na semana"
               : acimaDoTeto
                 ? `acima do teto de ${realCurto(METAS.tetoCustoPorVenda)}`
                 : `dentro do teto de ${realCurto(METAS.tetoCustoPorVenda)}`}
@@ -95,7 +97,9 @@ export default function BlocoSemana({
           </span>
           <span className="apoio">
             {semana.roas === null
-              ? "sem gasto na semana"
+              ? semana.gasto === null
+                ? "não consegui ler o gasto"
+                : "sem gasto na semana"
               : semana.roas < ROAS_EMPATE
                 ? `abaixo de ${ROAS_EMPATE.toFixed(1)}x o anúncio não se paga`
                 : `acima de ${ROAS_EMPATE.toFixed(1)}x, que é onde se paga`}
@@ -107,21 +111,34 @@ export default function BlocoSemana({
         <span className="rotulo" style={{ fontSize: 12.5, color: "var(--marrom-medio)" }}>
           Sobrou na semana
         </span>
-        <div
-          className="numero"
-          style={{
-            fontSize: 30,
-            fontWeight: 700,
-            color: semana.lucro >= 0 ? "var(--marrom)" : "var(--coral-texto)",
-          }}
-        >
-          {semana.lucro >= 0 ? "" : "−"}
-          {real(Math.abs(semana.lucro))}
-        </div>
-        <div className="linha-apoio" style={{ marginTop: 4 }}>
-          <span>depois de descontar o anúncio</span>
-          <span>{realCurto(semana.gasto)} gastos</span>
-        </div>
+        {semana.lucro === null ? (
+          <>
+            <div className="numero" style={{ fontSize: 26, fontWeight: 700 }}>
+              Ainda não sei
+            </div>
+            <div className="linha-apoio" style={{ marginTop: 4 }}>
+              <span>não consegui ler o gasto do anúncio</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="numero"
+              style={{
+                fontSize: 30,
+                fontWeight: 700,
+                color: semana.lucro >= 0 ? "var(--marrom)" : "var(--coral-texto)",
+              }}
+            >
+              {semana.lucro >= 0 ? "" : "−"}
+              {real(Math.abs(semana.lucro))}
+            </div>
+            <div className="linha-apoio" style={{ marginTop: 4 }}>
+              <span>depois de descontar o anúncio</span>
+              <span>{realCurto(semana.gasto ?? 0)} gastos</span>
+            </div>
+          </>
+        )}
         <div className="comparativo">
           Cada venda só começa a dar prejuízo acima de{" "}
           <strong>{real(CUSTO_POR_VENDA_EMPATE)}</strong> de custo.

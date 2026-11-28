@@ -21,10 +21,13 @@ export type Produto = {
    */
   margem: number;
   /**
-   * Termos que identificam o produto no nome do item do pedido. Basta UM
-   * casar (sao variantes de escrita, nao exigencias cumulativas).
-   * Use a palavra mais distintiva possivel: "kit 2" casaria com qualquer
-   * outro kit de dois itens que ela cadastre depois.
+   * Termos que o nome do item precisa conter, TODOS eles, para ser este
+   * produto.
+   *
+   * Historia deste campo, para nao repetir o erro: ja foi "basta um
+   * casar", e ai "Biquini Cortininha azul" (uma peca avulsa de R$ 79)
+   * recebia a margem de R$ 72,66 do kit - 91% de margem, impossivel.
+   * Exigir "kit" E "cortininha" separa o kit das pecas avulsas.
    */
   identificadores: string[];
 };
@@ -35,7 +38,7 @@ export const PRODUTOS: Record<string, Produto> = {
     preco: 149.9,
     custo: 70,
     margem: 72.66,
-    identificadores: ["cortininha", "cortininhas"],
+    identificadores: ["kit", "cortininha"],
   },
 };
 

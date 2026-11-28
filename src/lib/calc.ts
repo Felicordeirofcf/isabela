@@ -50,7 +50,8 @@ export function diasDaSemana(agora = new Date()): string[] {
 export function margemDoItem(nomeItem: string, valor: number, qtd = 1): number {
   const alvo = nomeItem.toLowerCase();
   for (const produto of Object.values(PRODUTOS)) {
-    if (produto.identificadores.some((id) => alvo.includes(id))) {
+    // TODOS os termos, nao qualquer um: peca avulsa nao e o kit
+    if (produto.identificadores.every((id) => alvo.includes(id))) {
       return produto.margem * qtd;
     }
   }

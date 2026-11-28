@@ -89,7 +89,11 @@ export default function Painel() {
         serie={dados.serie14Dias}
         comparativo={dados.comparativo}
       />
-      <BlocoAnuncios anuncios={dados.anuncios} conectada={dados.conexoes.meta} />
+      <BlocoAnuncios
+        anuncios={dados.anuncios}
+        conectada={dados.conexoes.meta}
+        falhaLeitura={dados.falhaLeituraMeta}
+      />
       <BlocoFunil funil={dados.funil} conectada={dados.conexoes.meta} />
       <BlocoCarrinhos carrinhos={dados.carrinhos} />
       <BlocoVendas vendas={dados.ultimasVendas} />

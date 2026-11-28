@@ -80,6 +80,10 @@ let cacheAnuncios: Cache<{
   gastoHoje: number | null;
   funil: EtapaFunil[];
   em: string;
+  /** avisos da leitura que gerou este cache - sem isto, o erro sumia da
+      tela nas requisicoes seguintes e a pessoa via dado quebrado sem
+      nenhuma explicacao */
+  avisos: string[];
 }> | null = null;
 let cacheCarrinhos: Cache<CarrinhoAbandonado[]> | null = null;
 let cacheMock: Cache<DadosPainel> | null = null;
@@ -128,7 +132,10 @@ export function metaConectada(): boolean {
 }
 
 async function anunciosComCache(avisos: string[]) {
-  if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) return cacheAnuncios.dados;
+  if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) {
+    avisos.push(...cacheAnuncios.dados.avisos);
+    return cacheAnuncios.dados;
+  }
   if (!metaConectada()) {
     // sem token nao ha o que buscar - e nao e erro, e etapa pendente
     return {
@@ -136,8 +143,10 @@ async function anunciosComCache(avisos: string[]) {
       gastoHoje: null as number | null,
       funil: [],
       em: new Date().toISOString(),
+      avisos: [],
     };
   }
+  const avisosAntes = avisos.length;
   const { anunciosDaSemana, funilDaSemana, gastoDeHoje } = await import("./meta");
   const [anuncios, gastoHoje, funilBruto] = await Promise.all([
     anunciosDaSemana().catch((e: Error) => {
@@ -157,11 +166,12 @@ async function anunciosComCache(avisos: string[]) {
   const funil = funilBruto.etapas.length
     ? montarFunil(funilBruto.etapas, funilBruto.gasto)
     : (cacheAnuncios?.dados.funil ?? []);
-  const falhou = avisos.length > 0;
+  const falhou = avisos.length > avisosAntes;
   const dados = {
     anuncios,
     gastoHoje,
     funil,
+    avisos: avisos.slice(avisosAntes),
     // em erro, preserva a hora da ultima leitura BOA: dizer "atualizado
     // agora" sobre dado velho e a forma mais silenciosa de mentir
     em: falhou && cacheAnuncios ? cacheAnuncios.dados.em : new Date().toISOString(),
@@ -211,9 +221,12 @@ function montar(
   const margemHoje = somaMargem(vendasHoje);
   const lucroHoje = gastoHoje === null ? null : margemHoje - gastoHoje;
 
-  const gastoSemana = serie
-    .filter((d) => diasSemana.includes(d.dia))
-    .reduce((t, d) => t + d.gasto, 0);
+  // Sem leitura da Meta o gasto da semana e DESCONHECIDO, nao zero.
+  // Zero fazia o painel dizer "custo por venda R$ 0, dentro do teto" e
+  // "sobrou R$ 72,66" - conforto falso em cima de dado que nao existe.
+  const gastoSemana = gastoHoje === null && !mock
+    ? null
+    : serie.filter((d) => diasSemana.includes(d.dia)).reduce((t, d) => t + d.gasto, 0);
   const valorSemana = somaValor(vendasSemana);
   const kitsSemana = somaKits(vendasSemana);
 
@@ -222,6 +235,7 @@ function montar(
     mock,
     avisos,
     conexoes,
+    falhaLeituraMeta: conexoes.meta && gastoHoje === null,
     hoje: {
       vendasQtd: vendasHoje.length,
       vendasValor: somaValor(vendasHoje),
@@ -233,9 +247,10 @@ function montar(
       kitsVendidos: kitsSemana,
       valor: valorSemana,
       gasto: gastoSemana,
-      custoPorVenda: custoPorVenda(gastoSemana, vendasSemana.length),
-      roas: roas(valorSemana, gastoSemana),
-      lucro: somaMargem(vendasSemana) - gastoSemana,
+      custoPorVenda:
+        gastoSemana === null ? null : custoPorVenda(gastoSemana, vendasSemana.length),
+      roas: gastoSemana === null ? null : roas(valorSemana, gastoSemana),
+      lucro: gastoSemana === null ? null : somaMargem(vendasSemana) - gastoSemana,
     },
     comparativo: {
       kitsAnterior,

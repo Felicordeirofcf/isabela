@@ -10,10 +10,30 @@ import type { Anuncio } from "@/lib/types";
 export default function BlocoAnuncios({
   anuncios,
   conectada,
+  falhaLeitura,
 }: {
   anuncios: Anuncio[];
   conectada: boolean;
+  falhaLeitura: boolean;
 }) {
+  // Tres estados diferentes, que antes viravam a mesma frase mentirosa
+  // "Nenhum anuncio rodando nos ultimos 7 dias":
+  // 1. nao conectado  2. conectado mas a leitura falhou  3. zero de verdade
+  if (conectada && falhaLeitura) {
+    return (
+      <section className="bloco">
+        <h2>Os anúncios</h2>
+        <div className="cartao vazio">
+          <strong style={{ display: "block", marginBottom: 6 }}>
+            Não consegui ler os anúncios agora
+          </strong>
+          Isso não quer dizer que pararam. A conexão com a Meta falhou nesta
+          leitura — as vendas acima continuam corretas.
+        </div>
+      </section>
+    );
+  }
+
   if (!conectada) {
     return (
       <section className="bloco">

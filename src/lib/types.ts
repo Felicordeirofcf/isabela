@@ -86,6 +86,8 @@ export type DadosPainel = {
    * acha que os anuncios pararam.
    */
   conexoes: { meta: boolean; nuvemshop: boolean };
+  /** true quando a Meta esta configurada mas a leitura falhou */
+  falhaLeituraMeta: boolean;
   hoje: {
     vendasQtd: number;
     vendasValor: number;
@@ -98,10 +100,12 @@ export type DadosPainel = {
   semana: {
     kitsVendidos: number;
     valor: number;
-    gasto: number;
+    /** null quando nao deu para ler o gasto da Meta */
+    gasto: number | null;
     custoPorVenda: number | null;
     roas: number | null;
-    lucro: number;
+    /** null quando o gasto e desconhecido */
+    lucro: number | null;
   };
   /** Os 7 dias anteriores aos 7 atuais, para dizer se melhorou ou piorou */
   comparativo: {
