@@ -1,4 +1,4 @@
-import { CUSTO_POR_VENDA_EMPATE, METAS } from "@/config/negocio";
+import { CUSTO_POR_VENDA_EMPATE, METAS, ROAS_EMPATE } from "@/config/negocio";
 import { real, realCurto } from "@/lib/calc";
 import type { DadosPainel } from "@/lib/types";
 import Grafico from "./Grafico";
@@ -88,7 +88,7 @@ export default function BlocoSemana({
           <span className="rotulo">Retorno do anúncio</span>
           <span
             className={`numero ${
-              semana.roas !== null && semana.roas < 1 ? "numero-alerta" : "numero-ok"
+              semana.roas !== null && semana.roas < ROAS_EMPATE ? "numero-alerta" : "numero-ok"
             }`}
           >
             {semana.roas === null ? "—" : `${semana.roas.toFixed(1)}x`}
@@ -96,7 +96,9 @@ export default function BlocoSemana({
           <span className="apoio">
             {semana.roas === null
               ? "sem gasto na semana"
-              : `${real(semana.roas)} de venda por R$ 1 gasto`}
+              : semana.roas < ROAS_EMPATE
+                ? `abaixo de ${ROAS_EMPATE.toFixed(1)}x o anúncio não se paga`
+                : `acima de ${ROAS_EMPATE.toFixed(1)}x, que é onde se paga`}
           </span>
         </div>
       </div>

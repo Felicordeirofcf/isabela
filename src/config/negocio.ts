@@ -57,6 +57,13 @@ export const METAS = {
  */
 export const CUSTO_POR_VENDA_EMPATE = PRODUTOS.kit2cortininhas.margem;
 
+/**
+ * ROAS de equilibrio: abaixo disto a semana perde dinheiro, por mais que
+ * pareca que esta vendendo. preco / margem = 149,90 / 72,66.
+ */
+export const ROAS_EMPATE =
+  PRODUTOS.kit2cortininhas.preco / PRODUTOS.kit2cortininhas.margem;
+
 /** Regras de corte de anuncio. Atingida qualquer uma, o painel alerta. */
 export const REGRAS_CORTE = {
   /** Gasto acumulado sem nenhum checkout iniciado (R$) */
