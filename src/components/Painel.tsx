@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { INTEGRACAO, MARCA } from "@/config/negocio";
 import { desdeQuando } from "@/lib/calc";
 import type { DadosPainel } from "@/lib/types";
+import Resumo from "./Resumo";
 import BlocoHoje from "./BlocoHoje";
 import BlocoSemana from "./BlocoSemana";
 import BlocoAnuncios from "./BlocoAnuncios";
@@ -81,10 +82,15 @@ export default function Painel() {
 
       {dados.mock && <div className="selo-mock">Dados de exemplo</div>}
 
+      <Resumo dados={dados} />
       <BlocoHoje hoje={dados.hoje} />
-      <BlocoSemana semana={dados.semana} serie={dados.serie14Dias} />
-      <BlocoAnuncios anuncios={dados.anuncios} />
-      <BlocoFunil funil={dados.funil} />
+      <BlocoSemana
+        semana={dados.semana}
+        serie={dados.serie14Dias}
+        comparativo={dados.comparativo}
+      />
+      <BlocoAnuncios anuncios={dados.anuncios} conectada={dados.conexoes.meta} />
+      <BlocoFunil funil={dados.funil} conectada={dados.conexoes.meta} />
       <BlocoCarrinhos carrinhos={dados.carrinhos} />
       <BlocoVendas vendas={dados.ultimasVendas} />
 

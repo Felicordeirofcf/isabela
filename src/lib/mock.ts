@@ -6,7 +6,7 @@ import type {
   SerieDia,
   Venda,
 } from "./types";
-import { diaDe, hojeISO, ultimosDias } from "./calc";
+import { diaDe, formatarTelefone, hojeISO, ultimosDias } from "./calc";
 
 /** PRNG com semente - mesmo dia gera sempre os mesmos numeros */
 function rng(semente: string) {
@@ -103,6 +103,22 @@ export function mockFunil(): Array<{ id: string; pessoas: number }> {
   ];
 }
 
+/** Contato de exemplo - numeros da faixa reservada para ficcao (9xxx-00xx) */
+function contatoExemplo(r: () => number) {
+  if (r() < 0.45) {
+    return { temContato: false, telefone: null, telefoneFormatado: null, email: null };
+  }
+  const ddd = [21, 21, 11, 31][Math.floor(r() * 4)];
+  const fim = String(Math.floor(r() * 100)).padStart(2, "0");
+  const digitos = `55${ddd}9${String(Math.floor(r() * 9000) + 1000)}00${fim}`;
+  return {
+    temContato: true,
+    telefone: digitos,
+    telefoneFormatado: formatarTelefone(digitos),
+    email: null,
+  };
+}
+
 export function mockCarrinhos(): CarrinhoAbandonado[] {
   const r = rng(`c-${hojeISO()}`);
   const nomes = ["Bruna", "Carla", "Juliana", "Marina", null, "Patricia", "Leticia"];
@@ -118,7 +134,7 @@ export function mockCarrinhos(): CarrinhoAbandonado[] {
       valor: KIT.preco * kits,
       produto: KIT.nome,
       cliente: nomes[Math.floor(r() * nomes.length)] ?? null,
-      temContato: r() > 0.45,
+      ...contatoExemplo(r),
     });
   }
   return lista.sort((a, b) => b.abandonadoEm.localeCompare(a.abandonadoEm));

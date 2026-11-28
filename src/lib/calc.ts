@@ -22,6 +22,11 @@ export function diaDe(iso: string): string {
   return hojeISO(new Date(iso));
 }
 
+/** Os 7 dias ANTERIORES aos 7 atuais (dia 8 ao dia 14 para tras) */
+export function diasSemanaAnterior(agora = new Date()): string[] {
+  return ultimosDias(14, agora).slice(0, 7);
+}
+
 /** Lista dos ultimos N dias (YYYY-MM-DD), do mais antigo ao mais novo */
 export function ultimosDias(n: number, agora = new Date()): string[] {
   const dias: string[] = [];
@@ -263,4 +268,29 @@ export function maiorVazamento(
     }
   }
   return pior;
+}
+
+/**
+ * Deixa o telefone pronto para o link do WhatsApp: so digitos, com o 55
+ * na frente. Devolve null se o que sobrou nao parece um celular brasileiro
+ * - melhor nao mostrar botao nenhum do que mandar ela para uma conversa
+ * que nao existe.
+ */
+export function telefoneWhatsApp(bruto: string | null | undefined): string | null {
+  if (!bruto) return null;
+  let d = bruto.replace(/\D/g, "");
+  if (d.startsWith("55")) d = d.slice(2);
+  d = d.replace(/^0+/, "");
+  // 10 digitos (fixo com DDD) ou 11 (celular com DDD e o 9)
+  if (d.length < 10 || d.length > 11) return null;
+  return `55${d}`;
+}
+
+/** (21) 99999-8888 */
+export function formatarTelefone(soDigitos: string | null): string | null {
+  if (!soDigitos) return null;
+  const d = soDigitos.startsWith("55") ? soDigitos.slice(2) : soDigitos;
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
 }

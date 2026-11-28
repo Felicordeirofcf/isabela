@@ -20,6 +20,7 @@ import {
   classificarResultado,
   diaDe,
   diasDaSemana,
+  diasSemanaAnterior,
   hojeISO,
   montarFunil,
   roas,
@@ -105,8 +106,16 @@ async function vendasComCache(
   return dados;
 }
 
+export function metaConectada(): boolean {
+  return Boolean(process.env.META_ACCESS_TOKEN);
+}
+
 async function anunciosComCache(avisos: string[]) {
   if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) return cacheAnuncios.dados;
+  if (!metaConectada()) {
+    // sem token nao ha o que buscar - e nao e erro, e etapa pendente
+    return { anuncios: [], gastoHoje: 0, funil: [], em: new Date().toISOString() };
+  }
   const { anunciosDaSemana, funilDaSemana, gastoDeHoje } = await import("./meta");
   const [anuncios, gastoHoje, funilBruto] = await Promise.all([
     anunciosDaSemana().catch((e: Error) => {
@@ -152,13 +161,19 @@ function montar(
   funil: EtapaFunil[],
   carrinhos: CarrinhoAbandonado[],
   avisos: string[],
-  mock: boolean
+  mock: boolean,
+  conexoes: { meta: boolean; nuvemshop: boolean } = { meta: true, nuvemshop: true }
 ): DadosPainel {
   const hoje = hojeISO();
   const diasSemana = diasDaSemana();
 
   const vendasHoje = vendas14.filter((v) => diaDe(v.criadoEm) === hoje);
   const vendasSemana = vendas14.filter((v) => diasSemana.includes(diaDe(v.criadoEm)));
+  const diasAnteriores = diasSemanaAnterior();
+  const vendasAnterior = vendas14.filter((v) =>
+    diasAnteriores.includes(diaDe(v.criadoEm))
+  );
+  const kitsAnterior = somaKits(vendasAnterior);
 
   const margemHoje = somaMargem(vendasHoje);
   const lucroHoje = margemHoje - gastoHoje;
@@ -173,6 +188,7 @@ function montar(
     atualizadoEm: new Date().toISOString(),
     mock,
     avisos,
+    conexoes,
     hoje: {
       vendasQtd: vendasHoje.length,
       vendasValor: somaValor(vendasHoje),
@@ -187,6 +203,14 @@ function montar(
       custoPorVenda: custoPorVenda(gastoSemana, vendasSemana.length),
       roas: roas(valorSemana, gastoSemana),
       lucro: somaMargem(vendasSemana) - gastoSemana,
+    },
+    comparativo: {
+      kitsAnterior,
+      valorAnterior: somaValor(vendasAnterior),
+      variacaoKits:
+        kitsAnterior > 0
+          ? ((kitsSemana - kitsAnterior) / kitsAnterior) * 100
+          : null,
     },
     serie14Dias: serie,
     anuncios,
@@ -226,7 +250,8 @@ function montarMock(): DadosPainel {
     montarFunil(mockFunil(), serie.reduce((t, d) => t + d.gasto, 0)),
     mockCarrinhos(),
     [],
-    true
+    true,
+    { meta: true, nuvemshop: true }
   );
 }
 
@@ -266,7 +291,8 @@ async function montarReal(): Promise<DadosPainel> {
     dadosAnuncio.funil,
     carrinhos,
     avisos,
-    false
+    false,
+    { meta: metaConectada(), nuvemshop: Boolean(process.env.NUVEMSHOP_TOKEN) }
   );
   // a hora mostrada no rodape e a da leitura da Meta, nao a de agora
   painel.atualizadoEm = dadosAnuncio.em;

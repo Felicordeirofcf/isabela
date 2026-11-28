@@ -5,7 +5,29 @@ import type { EtapaFunil } from "@/lib/types";
  * O caminho da pessoa ate a compra. Barras que vao afunilando, com quantas
  * pessoas passaram em cada etapa e quanto caiu de uma para a outra.
  */
-export default function BlocoFunil({ funil }: { funil: EtapaFunil[] }) {
+export default function BlocoFunil({
+  funil,
+  conectada,
+}: {
+  funil: EtapaFunil[];
+  conectada: boolean;
+}) {
+  if (!conectada) {
+    return (
+      <section className="bloco">
+        <h2>O caminho até a compra</h2>
+        <div className="cartao vazio">
+          <strong style={{ display: "block", marginBottom: 6 }}>
+            Ainda não está ligado
+          </strong>
+          Depois que a Meta for conectada, aqui aparece quanta gente clicou no
+          anúncio, abriu o site, pôs no carrinho e comprou — e em que ponto
+          elas desistem.
+        </div>
+      </section>
+    );
+  }
+
   if (funil.length < 2) {
     return (
       <section className="bloco">

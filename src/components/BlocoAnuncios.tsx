@@ -7,7 +7,29 @@ import {
 } from "@/lib/calc";
 import type { Anuncio } from "@/lib/types";
 
-export default function BlocoAnuncios({ anuncios }: { anuncios: Anuncio[] }) {
+export default function BlocoAnuncios({
+  anuncios,
+  conectada,
+}: {
+  anuncios: Anuncio[];
+  conectada: boolean;
+}) {
+  if (!conectada) {
+    return (
+      <section className="bloco">
+        <h2>Os anúncios</h2>
+        <div className="cartao vazio">
+          <strong style={{ display: "block", marginBottom: 6 }}>
+            Os anúncios ainda não estão ligados aqui
+          </strong>
+          A conexão com a Meta está sendo configurada. Enquanto isso, as
+          vendas acima são reais — só o gasto em anúncio é que ainda não
+          aparece.
+        </div>
+      </section>
+    );
+  }
+
   const vencedor = anuncioVencedor(anuncios);
   const alertas = alertasDeCorte(anuncios);
   const idsComAlerta = new Set(alertas.map((a) => a.anuncioId));

@@ -54,6 +54,11 @@ export type CarrinhoAbandonado = {
   cliente: string | null;
   /** true se ela chegou a preencher dados de contato */
   temContato: boolean;
+  /** So digitos, pronto para o link do WhatsApp. null se nao deixou */
+  telefone: string | null;
+  /** Como mostrar o telefone na tela */
+  telefoneFormatado: string | null;
+  email: string | null;
 };
 
 export type SerieDia = {
@@ -71,6 +76,12 @@ export type DadosPainel = {
   mock: boolean;
   /** Avisos de integracao para mostrar discretamente no rodape */
   avisos: string[];
+  /**
+   * O que esta de fato ligado. Sem isto o painel diz "nenhum anuncio
+   * rodando" quando a verdade e "a Meta ainda nao foi conectada" - e ela
+   * acha que os anuncios pararam.
+   */
+  conexoes: { meta: boolean; nuvemshop: boolean };
   hoje: {
     vendasQtd: number;
     vendasValor: number;
@@ -85,6 +96,13 @@ export type DadosPainel = {
     custoPorVenda: number | null;
     roas: number | null;
     lucro: number;
+  };
+  /** Os 7 dias anteriores aos 7 atuais, para dizer se melhorou ou piorou */
+  comparativo: {
+    kitsAnterior: number;
+    valorAnterior: number;
+    /** Variacao percentual de kits. null quando a semana anterior foi zero */
+    variacaoKits: number | null;
   };
   serie14Dias: SerieDia[];
   anuncios: Anuncio[];

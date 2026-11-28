@@ -6,9 +6,11 @@ import Grafico from "./Grafico";
 export default function BlocoSemana({
   semana,
   serie,
+  comparativo,
 }: {
   semana: DadosPainel["semana"];
   serie: DadosPainel["serie14Dias"];
+  comparativo: DadosPainel["comparativo"];
 }) {
   const meta = METAS.metaSemanalKits;
   const percentual = Math.min(100, (semana.kitsVendidos / meta) * 100);
@@ -47,6 +49,24 @@ export default function BlocoSemana({
         <div className="linha-apoio">
           <span>{bateu ? "Meta batida 🎉" : `Faltam ${faltam} para a meta`}</span>
           <span>{realCurto(semana.valor)} vendidos</span>
+        </div>
+
+        <div className="comparativo">
+          Semana passada:{" "}
+          <strong>
+            {comparativo.kitsAnterior} kit
+            {comparativo.kitsAnterior === 1 ? "" : "s"}
+          </strong>
+          {comparativo.variacaoKits !== null && (
+            <span
+              className={
+                comparativo.variacaoKits >= 0 ? "variacao-sobe" : "variacao-desce"
+              }
+            >
+              {comparativo.variacaoKits >= 0 ? " ↑ " : " ↓ "}
+              {Math.abs(comparativo.variacaoKits).toFixed(0)}%
+            </span>
+          )}
         </div>
       </div>
 

@@ -3,7 +3,7 @@
  * Token em NUVEMSHOP_TOKEN, id da loja em NUVEMSHOP_STORE_ID.
  */
 import type { CarrinhoAbandonado, FormaPagamento, Venda } from "./types";
-import { margemDoItem } from "./calc";
+import { formatarTelefone, margemDoItem, telefoneWhatsApp } from "./calc";
 import { INTEGRACAO } from "@/config/negocio";
 
 type PedidoApi = {
@@ -153,13 +153,17 @@ export async function buscarCarrinhosAbandonados(
     .filter((c) => !c.completed_at)
     .map((c) => {
       const nome = c.contact_name ?? c.customer?.name ?? null;
+      const tel = telefoneWhatsApp(c.contact_phone);
       return {
         id: String(c.id),
         abandonadoEm: c.updated_at ?? c.created_at,
         valor: Number(c.total) || 0,
         produto: c.products?.[0]?.name ?? "Carrinho",
         cliente: nome ? nome.split(" ")[0] : null,
-        temContato: Boolean(c.contact_email || c.contact_phone),
+        temContato: Boolean(c.contact_email || tel),
+        telefone: tel,
+        telefoneFormatado: formatarTelefone(tel),
+        email: c.contact_email ?? null,
       };
     })
     .sort((a, b) => b.abandonadoEm.localeCompare(a.abandonadoEm));
