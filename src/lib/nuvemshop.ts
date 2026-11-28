@@ -37,7 +37,7 @@ function formaPagamento(p: PedidoApi): FormaPagamento {
 function ehProdutoCadastrado(nome: string): boolean {
   const alvo = (nome ?? "").toLowerCase();
   return Object.values(PRODUTOS).some((pr) =>
-    pr.identificadores.every((id) => alvo.includes(id.toLowerCase()))
+    pr.identificadores.some((id) => alvo.includes(id.toLowerCase()))
   );
 }
 

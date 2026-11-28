@@ -20,7 +20,12 @@ export type Produto = {
    * a margem, nunca preco - custo, para nao inflar o lucro.
    */
   margem: number;
-  /** Palavras que identificam o produto no nome do item do pedido */
+  /**
+   * Termos que identificam o produto no nome do item do pedido. Basta UM
+   * casar (sao variantes de escrita, nao exigencias cumulativas).
+   * Use a palavra mais distintiva possivel: "kit 2" casaria com qualquer
+   * outro kit de dois itens que ela cadastre depois.
+   */
   identificadores: string[];
 };
 
@@ -30,7 +35,7 @@ export const PRODUTOS: Record<string, Produto> = {
     preco: 149.9,
     custo: 70,
     margem: 72.66,
-    identificadores: ["cortininha", "kit 2", "kit2"],
+    identificadores: ["cortininha", "cortininhas"],
   },
 };
 
