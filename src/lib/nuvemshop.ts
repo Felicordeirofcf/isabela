@@ -4,6 +4,7 @@
  */
 import type { CarrinhoAbandonado, FormaPagamento, Venda } from "./types";
 import { formatarTelefone, margemDoItem, telefoneWhatsApp } from "./calc";
+import { PRODUTOS } from "@/config/negocio";
 import { INTEGRACAO } from "@/config/negocio";
 
 type PedidoApi = {
@@ -32,22 +33,37 @@ function formaPagamento(p: PedidoApi): FormaPagamento {
 }
 
 /** Converte um pedido da Nuvemshop no formato do painel */
+/** true se o nome do item casa com algum produto cadastrado */
+function ehProdutoCadastrado(nome: string): boolean {
+  const alvo = (nome ?? "").toLowerCase();
+  return Object.values(PRODUTOS).some((pr) =>
+    pr.identificadores.every((id) => alvo.includes(id.toLowerCase()))
+  );
+}
+
 export function paraVenda(p: PedidoApi): Venda {
   const itens = p.products ?? [];
   const valor = Number(p.total) || 0;
   const margem = itens.length
-    ? itens.reduce(
-        (t, i) => t + margemDoItem(i.name, Number(i.price) * i.quantity, i.quantity),
-        0
-      )
+    ? itens.reduce((t, i) => {
+        // preco ou quantidade ausentes virariam NaN e imprimiriam "R$ NaN"
+        const preco = Number(i.price) || 0;
+        const qtd = Number(i.quantity) || 1;
+        return t + margemDoItem(i.name, preco * qtd, qtd);
+      }, 0)
     : margemDoItem("", valor);
-  const kits = itens.reduce((t, i) => t + (i.quantity || 0), 0) || 1;
+  // so conta como kit o item que e o produto; pedido sem item reconhecido
+  // conta 1 para nao sumir da contagem de vendas
+  const kitsReconhecidos = itens
+    .filter((i) => ehProdutoCadastrado(i.name))
+    .reduce((t, i) => t + (Number(i.quantity) || 0), 0);
+  const kits = kitsReconhecidos || (itens.length === 0 ? 1 : 0);
   return {
     id: String(p.id),
     criadoEm: p.created_at,
     produto: itens[0]?.name ?? "Pedido",
     valor,
-    margem,
+    margem: Number.isFinite(margem) ? margem : 0,
     formaPagamento: formaPagamento(p),
     quantidadeKits: kits,
   };
@@ -128,8 +144,11 @@ export async function buscarCarrinhosAbandonados(
   const url = new URL(
     `https://api.tiendanube.com/${INTEGRACAO.nuvemshopApiVersion}/${loja}/checkouts`
   );
-  url.searchParams.set("created_at_min", `${desde}T00:00:00-03:00`);
-  url.searchParams.set("per_page", "50");
+  // O endpoint de checkouts NAO aceita created_at_min (so created_at_max,
+  // since_id e paginacao) e devolve ate 30 dias. Sem filtrar em codigo, o
+  // cartao dizia "N carrinhos na semana" somando um mes inteiro - um
+  // prejuizo quatro vezes maior do que o rotulo prometia.
+  url.searchParams.set("per_page", "200");
 
   const res = await fetch(url, {
     headers: {
@@ -149,8 +168,14 @@ export async function buscarCarrinhosAbandonados(
 
   const lote = (await res.json()) as CheckoutApi[];
 
+  const corte = new Date(`${desde}T00:00:00-03:00`).getTime();
+
   return lote
     .filter((c) => !c.completed_at)
+    .filter((c) => {
+      const quando = new Date(c.updated_at ?? c.created_at).getTime();
+      return Number.isFinite(quando) && quando >= corte;
+    })
     .map((c) => {
       const nome = c.contact_name ?? c.customer?.name ?? null;
       const tel = telefoneWhatsApp(c.contact_phone);

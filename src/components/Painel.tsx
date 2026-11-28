@@ -108,6 +108,15 @@ export default function Painel() {
             {a}
           </div>
         ))}
+        <button
+          className="sair"
+          onClick={async () => {
+            await fetch("/api/login", { method: "DELETE" });
+            window.location.href = "/login";
+          }}
+        >
+          Sair deste aparelho
+        </button>
       </div>
     </main>
   );

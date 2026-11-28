@@ -24,6 +24,10 @@ export type Anuncio = {
   vendas: number;
   /** Pessoas que adicionaram ao carrinho */
   carrinhos: number;
+  /** Gasto acumulado desde que o anuncio existe (regras de R$ 150 / R$ 250) */
+  gastoTotal: number;
+  checkoutsTotal: number;
+  vendasTotal: number;
   /** Dias seguidos com custo por venda acima do teto de corte */
   diasCustoVendaAlto: number;
   /** Dias seguidos com custo por checkout acima do teto de corte */
@@ -85,9 +89,11 @@ export type DadosPainel = {
   hoje: {
     vendasQtd: number;
     vendasValor: number;
-    gastoAnuncio: number;
+    /** null quando nao deu para ler o gasto - diferente de zero */
+    gastoAnuncio: number | null;
     margemBruta: number;
-    lucro: number;
+    /** null quando o gasto e desconhecido: sem gasto nao ha lucro a afirmar */
+    lucro: number | null;
   };
   semana: {
     kitsVendidos: number;

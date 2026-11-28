@@ -41,8 +41,25 @@ import {
   mockVendasDeHoje,
 } from "./mock";
 
+/**
+ * Mock SO quando pedido explicitamente.
+ *
+ * Antes era `!== "0"`, entao esquecer a variavel num ambiente novo da
+ * Vercel fazia o painel exibir vendas e lucro inventados como se fossem
+ * reais. Inverter o padrao faz a falta de configuracao aparecer como
+ * aviso honesto, e nao como numero bonito e falso.
+ */
+/** Mensagem de erro em portugues de gente, sem corpo cru de API */
+function amigavel(oQue: string, e: Error): string {
+  const m = e.message;
+  if (m.includes("ausente")) return `Ainda não dá para mostrar ${oQue}: falta conectar.`;
+  if (/\b(401|403)\b/.test(m)) return `Não consegui ler ${oQue}: o acesso expirou.`;
+  if (/\b429\b/.test(m)) return `Não consegui ler ${oQue} agora: muitas consultas seguidas.`;
+  return `Não consegui atualizar ${oQue} agora. Tento de novo em instantes.`;
+}
+
 export function usandoMock(): boolean {
-  return process.env.USAR_MOCK !== "0";
+  return process.env.USAR_MOCK === "1";
 }
 
 /**
@@ -60,7 +77,7 @@ type Cache<T> = { dados: T; expiraEm: number };
 let cacheVendas: Cache<Venda[]> | null = null;
 let cacheAnuncios: Cache<{
   anuncios: Anuncio[];
-  gastoHoje: number;
+  gastoHoje: number | null;
   funil: EtapaFunil[];
   em: string;
 }> | null = null;
@@ -82,7 +99,7 @@ async function carrinhosComCache(avisos: string[]): Promise<CarrinhoAbandonado[]
   const { buscarCarrinhosAbandonados } = await import("./nuvemshop");
   const dados = await buscarCarrinhosAbandonados(diasDaSemana()[0]).catch(
     (e: Error) => {
-      avisos.push(`Carrinhos: ${e.message}`);
+      avisos.push(amigavel("os carrinhos", e));
       return cacheCarrinhos?.dados ?? [];
     }
   );
@@ -96,7 +113,7 @@ async function vendasComCache(
   if (cacheVendas && cacheVendas.expiraEm > Date.now()) return cacheVendas.dados;
   const { buscarPedidos } = await import("./nuvemshop");
   const dados = await buscarPedidos(ultimosDias(14)[0]).catch((e: Error) => {
-    avisos.push(`Vendas: ${e.message}`);
+    avisos.push(amigavel("as vendas", e));
     return cacheVendas?.dados ?? [];
   });
   cacheVendas = {
@@ -114,30 +131,46 @@ async function anunciosComCache(avisos: string[]) {
   if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) return cacheAnuncios.dados;
   if (!metaConectada()) {
     // sem token nao ha o que buscar - e nao e erro, e etapa pendente
-    return { anuncios: [], gastoHoje: 0, funil: [], em: new Date().toISOString() };
+    return {
+      anuncios: [],
+      gastoHoje: null as number | null,
+      funil: [],
+      em: new Date().toISOString(),
+    };
   }
   const { anunciosDaSemana, funilDaSemana, gastoDeHoje } = await import("./meta");
   const [anuncios, gastoHoje, funilBruto] = await Promise.all([
     anunciosDaSemana().catch((e: Error) => {
-      avisos.push(`Anuncios: ${e.message}`);
+      avisos.push(amigavel("os anúncios", e));
       return cacheAnuncios?.dados.anuncios ?? [];
     }),
+    // null, nao 0: gasto desconhecido nao pode virar "lucro"
     gastoDeHoje().catch((e: Error) => {
-      avisos.push(`Gasto de hoje: ${e.message}`);
-      return cacheAnuncios?.dados.gastoHoje ?? 0;
+      avisos.push(amigavel("o gasto do anúncio", e));
+      return cacheAnuncios?.dados.gastoHoje ?? null;
     }),
     funilDaSemana().catch((e: Error) => {
-      avisos.push(`Funil: ${e.message}`);
+      avisos.push(amigavel("o caminho até a compra", e));
       return { etapas: [], gasto: 0 };
     }),
   ]);
   const funil = funilBruto.etapas.length
     ? montarFunil(funilBruto.etapas, funilBruto.gasto)
     : (cacheAnuncios?.dados.funil ?? []);
-  const dados = { anuncios, gastoHoje, funil, em: new Date().toISOString() };
+  const falhou = avisos.length > 0;
+  const dados = {
+    anuncios,
+    gastoHoje,
+    funil,
+    // em erro, preserva a hora da ultima leitura BOA: dizer "atualizado
+    // agora" sobre dado velho e a forma mais silenciosa de mentir
+    em: falhou && cacheAnuncios ? cacheAnuncios.dados.em : new Date().toISOString(),
+  };
   cacheAnuncios = {
     dados,
-    expiraEm: Date.now() + INTEGRACAO.intervaloAnunciosMin * 60000,
+    // falhou? tenta de novo em 1 min, nao em 15 - senao a foto velha se
+    // re-cacheia indefinidamente
+    expiraEm: Date.now() + (falhou ? 60000 : INTEGRACAO.intervaloAnunciosMin * 60000),
   };
   return dados;
 }
@@ -154,7 +187,7 @@ export async function obterPainel(): Promise<DadosPainel> {
 
 function montar(
   vendas14: Venda[],
-  gastoHoje: number,
+  gastoHoje: number | null,
   anuncios: ReturnType<typeof mockAnuncios>,
   serie: ReturnType<typeof mockSerie>,
   ultimas: Venda[],
@@ -176,7 +209,7 @@ function montar(
   const kitsAnterior = somaKits(vendasAnterior);
 
   const margemHoje = somaMargem(vendasHoje);
-  const lucroHoje = margemHoje - gastoHoje;
+  const lucroHoje = gastoHoje === null ? null : margemHoje - gastoHoje;
 
   const gastoSemana = serie
     .filter((d) => diasSemana.includes(d.dia))
@@ -247,7 +280,12 @@ function montarMock(): DadosPainel {
     mockAnuncios(),
     serieAjustada,
     mockUltimasVendas(10),
-    montarFunil(mockFunil(), serie.reduce((t, d) => t + d.gasto, 0)),
+    montarFunil(
+      mockFunil(),
+      serieAjustada
+        .filter((d) => diasDaSemana().includes(d.dia))
+        .reduce((t, d) => t + d.gasto, 0)
+    ),
     mockCarrinhos(),
     [],
     true,

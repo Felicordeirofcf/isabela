@@ -13,7 +13,7 @@ export default function Resumo({ dados }: { dados: DadosPainel }) {
 
   if (hoje.vendasQtd === 0) {
     frases.push(
-      hoje.gastoAnuncio > 0 && dados.conexoes.meta
+      hoje.gastoAnuncio !== null && hoje.gastoAnuncio > 0 && dados.conexoes.meta
         ? `Hoje ainda não saiu venda. O anúncio já gastou ${realCurto(hoje.gastoAnuncio)}.`
         : "O dia está começando."
     );

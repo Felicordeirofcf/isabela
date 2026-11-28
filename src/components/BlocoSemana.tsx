@@ -1,4 +1,4 @@
-import { METAS } from "@/config/negocio";
+import { CUSTO_POR_VENDA_EMPATE, METAS } from "@/config/negocio";
 import { real, realCurto } from "@/lib/calc";
 import type { DadosPainel } from "@/lib/types";
 import Grafico from "./Grafico";
@@ -98,6 +98,31 @@ export default function BlocoSemana({
               ? "sem gasto na semana"
               : `${real(semana.roas)} de venda por R$ 1 gasto`}
           </span>
+        </div>
+      </div>
+
+      <div className="cartao" style={{ marginBottom: 12 }}>
+        <span className="rotulo" style={{ fontSize: 12.5, color: "var(--marrom-medio)" }}>
+          Sobrou na semana
+        </span>
+        <div
+          className="numero"
+          style={{
+            fontSize: 30,
+            fontWeight: 700,
+            color: semana.lucro >= 0 ? "var(--marrom)" : "var(--coral-texto)",
+          }}
+        >
+          {semana.lucro >= 0 ? "" : "−"}
+          {real(Math.abs(semana.lucro))}
+        </div>
+        <div className="linha-apoio" style={{ marginTop: 4 }}>
+          <span>depois de descontar o anúncio</span>
+          <span>{realCurto(semana.gasto)} gastos</span>
+        </div>
+        <div className="comparativo">
+          Cada venda só começa a dar prejuízo acima de{" "}
+          <strong>{real(CUSTO_POR_VENDA_EMPATE)}</strong> de custo.
         </div>
       </div>
 

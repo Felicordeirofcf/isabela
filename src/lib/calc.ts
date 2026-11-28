@@ -65,6 +65,11 @@ export function somaValor(vendas: Venda[]): number {
   return vendas.reduce((t, v) => t + v.valor, 0);
 }
 
+/**
+ * Soma kits DO PRODUTO, nao itens quaisquer. Quando ela cadastrar um
+ * segundo produto, um pedido com 1 kit e 2 biquinis nao pode contar 3
+ * kits contra a meta semanal de 4.
+ */
 export function somaKits(vendas: Venda[]): number {
   return vendas.reduce((t, v) => t + v.quantidadeKits, 0);
 }
@@ -124,20 +129,22 @@ export function alertasDeCorte(anuncios: Anuncio[]): Alerta[] {
   const r = REGRAS_CORTE;
 
   for (const a of anuncios) {
-    if (a.checkouts === 0 && a.gasto >= r.gastoSemCheckout) {
+    // gasto acumulado desde que o anuncio existe, nao o da semana: com
+    // R$ 30/dia a semana inteira nunca chega a R$ 250
+    if (a.checkoutsTotal === 0 && a.gastoTotal >= r.gastoSemCheckout) {
       alertas.push({
         anuncioId: a.id,
         anuncioNome: a.nome,
         regra: "Sem checkout",
-        detalhe: `Já gastou ${real(a.gasto)} e ninguém chegou a iniciar a compra.`,
+        detalhe: `Já gastou ${real(a.gastoTotal)} e ninguém chegou a iniciar a compra.`,
       });
     }
-    if (a.vendas === 0 && a.gasto >= r.gastoSemVenda) {
+    if (a.vendasTotal === 0 && a.gastoTotal >= r.gastoSemVenda) {
       alertas.push({
         anuncioId: a.id,
         anuncioNome: a.nome,
         regra: "Sem venda",
-        detalhe: `Já gastou ${real(a.gasto)} sem nenhuma venda.`,
+        detalhe: `Já gastou ${real(a.gastoTotal)} sem nenhuma venda.`,
       });
     }
     if (a.diasCustoVendaAlto >= r.custoPorVendaAlto.dias) {
@@ -165,6 +172,7 @@ export function alertasDeCorte(anuncios: Anuncio[]): Alerta[] {
 }
 
 export function real(v: number): string {
+  if (!Number.isFinite(v)) return "—";
   return v.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
@@ -174,6 +182,7 @@ export function real(v: number): string {
 
 /** R$ sem centavos, para numeros grandes no painel */
 export function realCurto(v: number): string {
+  if (!Number.isFinite(v)) return "—";
   return v.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
@@ -182,6 +191,7 @@ export function realCurto(v: number): string {
 }
 
 export function horaCurta(iso: string): string {
+  if (Number.isNaN(new Date(iso).getTime())) return "--:--";
   return new Intl.DateTimeFormat("pt-BR", {
     timeZone: INTEGRACAO.timezone,
     hour: "2-digit",
@@ -208,6 +218,7 @@ export function diaSemanaCurto(dia: string): string {
 /** "agora", "há 8 min", "há 1 h 20 min" */
 export function desdeQuando(iso: string, agora = new Date()): string {
   const min = Math.floor((agora.getTime() - new Date(iso).getTime()) / 60000);
+  if (!Number.isFinite(min) || min < 0) return "agora";
   if (min < 1) return "agora";
   if (min < 60) return `há ${min} min`;
   const h = Math.floor(min / 60);

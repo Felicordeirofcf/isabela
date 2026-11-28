@@ -82,11 +82,11 @@ export default function BlocoAnuncios({
                 <span className="v">{a.cliques}</span>
               </div>
               <div className="anuncio-item">
-                <span className="r">Checkouts</span>
+                <span className="r">Foram pagar</span>
                 <span className="v">{a.checkouts}</span>
               </div>
               <div className="anuncio-item">
-                <span className="r">Por checkout</span>
+                <span className="r">Custo de cada</span>
                 <span
                   className="v"
                   style={{
@@ -96,7 +96,7 @@ export default function BlocoAnuncios({
                         : "var(--marrom)",
                   }}
                 >
-                  {cpc === null ? "—" : realCurto(cpc)}
+                  {cpc === null ? "–" : realCurto(cpc)}
                 </span>
               </div>
             </div>

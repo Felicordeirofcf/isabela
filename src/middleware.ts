@@ -2,8 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE, tokenValido } from "@/lib/auth";
 
 /**
- * Porteiro. Roda antes de qualquer pagina ou API de dados.
- * Sem cookie valido: pagina redireciona para /login, API devolve 401.
+ * Porteiro. Matcher NEGATIVO de proposito: tudo e privado por padrao, e
+ * só as rotas listadas aqui ficam de fora. Com a lista positiva anterior
+ * ("/" e "/api/painel"), qualquer pagina nova nascia publica sem ninguem
+ * perceber.
+ *
+ * Cron e webhook ficam fora porque tem autenticacao propria (e obrigatoria).
  */
 export async function middleware(req: NextRequest) {
   const ok = await tokenValido(req.cookies.get(COOKIE)?.value).catch(() => false);
@@ -19,5 +23,7 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/painel"],
+  matcher: [
+    "/((?!login|api/login|api/webhooks|api/cron|_next/static|_next/image|favicon.ico).*)",
+  ],
 };

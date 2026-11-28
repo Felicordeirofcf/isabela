@@ -143,7 +143,11 @@ export function mockCarrinhos(): CarrinhoAbandonado[] {
 export function mockAnuncios(): Anuncio[] {
   const dias = ultimosDias(7);
   const vendasSemana = mockVendas(dias);
-  const gastoSemana = dias.reduce((t, d) => t + gastoDoDia(d), 0) + mockGastoHoje();
+  // hoje ja esta em `dias`; somar mockGastoHoje() de novo inflava a semana
+  const hoje = hojeISO();
+  const gastoSemana =
+    dias.filter((d) => d !== hoje).reduce((t, d) => t + gastoDoDia(d), 0) +
+    mockGastoHoje();
 
   // 3 criativos: um bom, um medio, um para cortar
   const reparticao = [0.46, 0.33, 0.21];
@@ -162,6 +166,9 @@ export function mockAnuncios(): Anuncio[] {
       cliques: 214,
       checkouts: 11,
       carrinhos: 28,
+      gastoTotal: 412.4,
+      checkoutsTotal: 34,
+      vendasTotal: 17,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 0,
     },
@@ -173,6 +180,9 @@ export function mockAnuncios(): Anuncio[] {
       cliques: 148,
       checkouts: 6,
       carrinhos: 17,
+      gastoTotal: 268.9,
+      checkoutsTotal: 15,
+      vendasTotal: 6,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 3,
     },
@@ -184,6 +194,9 @@ export function mockAnuncios(): Anuncio[] {
       cliques: 61,
       checkouts: 0,
       carrinhos: 2,
+      gastoTotal: 263.1,
+      checkoutsTotal: 0,
+      vendasTotal: 0,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 0,
     },
@@ -197,7 +210,9 @@ export function mockAnuncios(): Anuncio[] {
 }
 
 export function mockUltimasVendas(limite = 10): Venda[] {
+  const agora = new Date();
   return mockVendas(ultimosDias(14))
+    .filter((v) => new Date(v.criadoEm) <= agora)
     .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
     .slice(0, limite);
 }

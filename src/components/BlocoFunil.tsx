@@ -1,4 +1,4 @@
-import { maiorVazamento, real, realCurto } from "@/lib/calc";
+import { maiorVazamento, realCurto } from "@/lib/calc";
 import type { EtapaFunil } from "@/lib/types";
 
 /**
@@ -66,7 +66,7 @@ export default function BlocoFunil({
               </div>
               {e.taxa !== null && (
                 <div className="etapa-queda">
-                  {e.taxa >= 99.5 ? "quase todas" : `${e.taxa.toFixed(0)}%`} de
+                  {e.taxa >= 99.5 ? "quase todas" : `${Math.min(100, e.taxa).toFixed(0)}%`} de
                   quem {funil[i - 1].rotulo.toLowerCase()}
                   {e.custoPorPessoa !== null && (
                     <> · {realCurto(e.custoPorPessoa)} cada</>

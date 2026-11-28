@@ -329,12 +329,12 @@ body {
 
 .selo-vencedor {
   background: var(--caramelo);
-  color: #fff;
+  color: #3f1d14;
 }
 
 .selo-corte {
   background: var(--coral);
-  color: #fff;
+  color: #4a1715;
 }
 
 .anuncio-grade {
@@ -491,7 +491,7 @@ body {
   border: none;
   border-radius: var(--raio-p);
   background: var(--caramelo);
-  color: #fff;
+  color: #3f1d14;
   cursor: pointer;
 }
 
@@ -660,4 +660,36 @@ body {
 .variacao-desce {
   color: var(--coral-texto);
   font-weight: 700;
+}
+
+/* Resultado desconhecido: nem comemora nem assusta */
+.resultado-indefinido {
+  background: var(--branco);
+  color: var(--marrom);
+  border: 2px dashed rgba(82, 39, 29, 0.18);
+}
+
+.resultado-indefinido .frase {
+  font-size: 26px;
+}
+
+.resultado-indefinido .valor {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--marrom-medio);
+  line-height: 1.5;
+  max-width: 34ch;
+  margin: 8px auto 0;
+}
+
+.sair {
+  margin-top: 16px;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--marrom-medio);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 8px;
 }

@@ -9,12 +9,18 @@ export const dynamic = "force-dynamic";
  * painel abrir instantaneo no celular dela.
  */
 export async function GET(req: Request) {
+  // Falha FECHADO. Sem segredo, esta rota ficava aberta na internet e
+  // qualquer um podia chama-la em laco, queimando o limite de requisicoes
+  // da Meta e da Nuvemshop e derrubando os dados dela.
   const esperado = process.env.CRON_SECRET;
-  if (esperado) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${esperado}`) {
-      return NextResponse.json({ erro: "nao autorizado" }, { status: 401 });
-    }
+  if (!esperado) {
+    return NextResponse.json(
+      { erro: "CRON_SECRET nao configurado" },
+      { status: 503 }
+    );
+  }
+  if (req.headers.get("authorization") !== `Bearer ${esperado}`) {
+    return NextResponse.json({ erro: "nao autorizado" }, { status: 401 });
   }
   invalidarCache();
   const dados = await obterPainel();
