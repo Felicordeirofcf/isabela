@@ -534,3 +534,67 @@ body {
     gap: 14px;
   }
 }
+
+/* ===== Funil ===== */
+.etapa {
+  margin-bottom: 16px;
+}
+
+.etapa:last-child {
+  margin-bottom: 2px;
+}
+
+.etapa-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.etapa-nome {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.etapa-qtd {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.etapa-barra-fundo {
+  background: var(--creme);
+  border-radius: 8px;
+  overflow: hidden;
+  height: 22px;
+}
+
+.etapa-barra {
+  height: 100%;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eab35f, var(--caramelo));
+  transition: width 0.5s ease;
+}
+
+.etapa-barra-vaza {
+  background: linear-gradient(90deg, #eda5a2, var(--coral));
+}
+
+.etapa-queda {
+  font-size: 12px;
+  color: var(--marrom-medio);
+  margin-top: 4px;
+}
+
+.dica {
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 15px 17px;
+  border-radius: var(--raio-p);
+}
+
+.dica strong {
+  font-weight: 600;
+}

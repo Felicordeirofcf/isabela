@@ -22,10 +22,38 @@ export type Anuncio = {
   cliques: number;
   checkouts: number;
   vendas: number;
+  /** Pessoas que adicionaram ao carrinho */
+  carrinhos: number;
   /** Dias seguidos com custo por venda acima do teto de corte */
   diasCustoVendaAlto: number;
   /** Dias seguidos com custo por checkout acima do teto de corte */
   diasCustoCheckoutAlto: number;
+};
+
+/** Uma etapa do caminho ate a compra */
+export type EtapaFunil = {
+  /** Chave interna */
+  id: "clique" | "site" | "produto" | "carrinho" | "checkout" | "compra";
+  /** Como aparece para ela, sem jargao */
+  rotulo: string;
+  /** Quantas pessoas chegaram aqui */
+  pessoas: number;
+  /** % que veio da etapa anterior (null na primeira) */
+  taxa: number | null;
+  /** Quanto custou, em anuncio, cada pessoa que chegou aqui */
+  custoPorPessoa: number | null;
+};
+
+export type CarrinhoAbandonado = {
+  id: string;
+  /** ISO - quando a pessoa parou */
+  abandonadoEm: string;
+  valor: number;
+  produto: string;
+  /** Primeiro nome, quando a Nuvemshop tem */
+  cliente: string | null;
+  /** true se ela chegou a preencher dados de contato */
+  temContato: boolean;
 };
 
 export type SerieDia = {
@@ -61,6 +89,18 @@ export type DadosPainel = {
   serie14Dias: SerieDia[];
   anuncios: Anuncio[];
   ultimasVendas: Venda[];
+  /** O caminho da pessoa ate a compra, nos ultimos 7 dias */
+  funil: EtapaFunil[];
+  carrinhos: {
+    /** Quantos carrinhos ficaram pelo caminho nos ultimos 7 dias */
+    quantidade: number;
+    /** Soma do que ficou na mesa */
+    valorPerdido: number;
+    /** Quantos deixaram contato (da para chamar no WhatsApp) */
+    comContato: number;
+    /** Os mais recentes */
+    ultimos: CarrinhoAbandonado[];
+  };
 };
 
 export type Alerta = {

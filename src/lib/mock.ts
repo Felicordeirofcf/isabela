@@ -1,5 +1,11 @@
 import { METAS, PRODUTOS } from "@/config/negocio";
-import type { Anuncio, FormaPagamento, SerieDia, Venda } from "./types";
+import type {
+  Anuncio,
+  CarrinhoAbandonado,
+  FormaPagamento,
+  SerieDia,
+  Venda,
+} from "./types";
 import { diaDe, hojeISO, ultimosDias } from "./calc";
 
 /** PRNG com semente - mesmo dia gera sempre os mesmos numeros */
@@ -81,6 +87,43 @@ export function mockGastoHoje(): number {
   return Number((gastoDoDia(hojeISO()) * fracao).toFixed(2));
 }
 
+/** Funil de exemplo, com as perdas tipicas de uma loja de moda */
+export function mockFunil(): Array<{ id: string; pessoas: number }> {
+  const anuncios = mockAnuncios();
+  const cliques = anuncios.reduce((t, a) => t + a.cliques, 0);
+  const checkouts = anuncios.reduce((t, a) => t + a.checkouts, 0);
+  const vendas = anuncios.reduce((t, a) => t + a.vendas, 0);
+  return [
+    { id: "clique", pessoas: cliques },
+    { id: "site", pessoas: Math.round(cliques * 0.84) },
+    { id: "produto", pessoas: Math.round(cliques * 0.52) },
+    { id: "carrinho", pessoas: Math.round(cliques * 0.13) },
+    { id: "checkout", pessoas: checkouts },
+    { id: "compra", pessoas: vendas },
+  ];
+}
+
+export function mockCarrinhos(): CarrinhoAbandonado[] {
+  const r = rng(`c-${hojeISO()}`);
+  const nomes = ["Bruna", "Carla", "Juliana", "Marina", null, "Patricia", "Leticia"];
+  const qtd = 5 + Math.floor(r() * 4);
+  const agora = Date.now();
+  const lista: CarrinhoAbandonado[] = [];
+  for (let i = 0; i < qtd; i++) {
+    const horasAtras = Math.round(r() * 100) + i * 5;
+    const kits = r() > 0.8 ? 2 : 1;
+    lista.push({
+      id: `cart-${i + 1}`,
+      abandonadoEm: new Date(agora - horasAtras * 3600000).toISOString(),
+      valor: KIT.preco * kits,
+      produto: KIT.nome,
+      cliente: nomes[Math.floor(r() * nomes.length)] ?? null,
+      temContato: r() > 0.45,
+    });
+  }
+  return lista.sort((a, b) => b.abandonadoEm.localeCompare(a.abandonadoEm));
+}
+
 export function mockAnuncios(): Anuncio[] {
   const dias = ultimosDias(7);
   const vendasSemana = mockVendas(dias);
@@ -102,6 +145,7 @@ export function mockAnuncios(): Anuncio[] {
       ativo: true,
       cliques: 214,
       checkouts: 11,
+      carrinhos: 28,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 0,
     },
@@ -112,6 +156,7 @@ export function mockAnuncios(): Anuncio[] {
       ativo: true,
       cliques: 148,
       checkouts: 6,
+      carrinhos: 17,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 3,
     },
@@ -122,6 +167,7 @@ export function mockAnuncios(): Anuncio[] {
       ativo: true,
       cliques: 61,
       checkouts: 0,
+      carrinhos: 2,
       diasCustoVendaAlto: 0,
       diasCustoCheckoutAlto: 0,
     },

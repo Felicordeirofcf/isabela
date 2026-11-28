@@ -2,7 +2,7 @@
  * Cliente da API da Nuvemshop. Roda SO no servidor.
  * Token em NUVEMSHOP_TOKEN, id da loja em NUVEMSHOP_STORE_ID.
  */
-import type { FormaPagamento, Venda } from "./types";
+import type { CarrinhoAbandonado, FormaPagamento, Venda } from "./types";
 import { margemDoItem } from "./calc";
 import { INTEGRACAO } from "@/config/negocio";
 
@@ -97,4 +97,70 @@ export async function buscarPedidos(desde: string): Promise<Venda[]> {
   }
 
   return vendas.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+}
+
+type CheckoutApi = {
+  id: number;
+  created_at: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  total?: string;
+  abandoned_checkout_url?: string | null;
+  contact_name?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  customer?: { name?: string | null } | null;
+  products?: Array<{ name: string; quantity: number }>;
+};
+
+/**
+ * Carrinhos que ficaram pelo caminho.
+ *
+ * Na Nuvemshop um carrinho abandonado e um "checkout" sem pedido fechado:
+ * a pessoa chegou a montar a compra e nao terminou. O endpoint so devolve
+ * os que nao foram concluidos, mas filtramos por completed_at de novo por
+ * seguranca - carrinho que virou venda nao pode contar como perda.
+ */
+export async function buscarCarrinhosAbandonados(
+  desde: string
+): Promise<CarrinhoAbandonado[]> {
+  const { token, loja } = credenciais();
+  const url = new URL(
+    `https://api.tiendanube.com/${INTEGRACAO.nuvemshopApiVersion}/${loja}/checkouts`
+  );
+  url.searchParams.set("created_at_min", `${desde}T00:00:00-03:00`);
+  url.searchParams.set("per_page", "50");
+
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Authentication: `bearer ${token}`,
+      "User-Agent": "Painel Lisboa Moda (contato@lisboamoda.com.br)",
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Nuvemshop carrinhos ${res.status}: ${(await res.text()).slice(0, 160)}`
+    );
+  }
+
+  const lote = (await res.json()) as CheckoutApi[];
+
+  return lote
+    .filter((c) => !c.completed_at)
+    .map((c) => {
+      const nome = c.contact_name ?? c.customer?.name ?? null;
+      return {
+        id: String(c.id),
+        abandonadoEm: c.updated_at ?? c.created_at,
+        valor: Number(c.total) || 0,
+        produto: c.products?.[0]?.name ?? "Carrinho",
+        cliente: nome ? nome.split(" ")[0] : null,
+        temContato: Boolean(c.contact_email || c.contact_phone),
+      };
+    })
+    .sort((a, b) => b.abandonadoEm.localeCompare(a.abandonadoEm));
 }

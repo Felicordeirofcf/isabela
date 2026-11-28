@@ -9,12 +9,19 @@
  * de erro.
  */
 import { INTEGRACAO } from "@/config/negocio";
-import type { Anuncio, DadosPainel, Venda } from "./types";
+import type {
+  Anuncio,
+  CarrinhoAbandonado,
+  DadosPainel,
+  EtapaFunil,
+  Venda,
+} from "./types";
 import {
   classificarResultado,
   diaDe,
   diasDaSemana,
   hojeISO,
+  montarFunil,
   roas,
   somaKits,
   somaMargem,
@@ -24,6 +31,8 @@ import {
 } from "./calc";
 import {
   mockAnuncios,
+  mockCarrinhos,
+  mockFunil,
   mockGastoHoje,
   mockSerie,
   mockUltimasVendas,
@@ -48,13 +57,36 @@ export function usandoMock(): boolean {
 type Cache<T> = { dados: T; expiraEm: number };
 
 let cacheVendas: Cache<Venda[]> | null = null;
-let cacheAnuncios: Cache<{ anuncios: Anuncio[]; gastoHoje: number; em: string }> | null =
-  null;
+let cacheAnuncios: Cache<{
+  anuncios: Anuncio[];
+  gastoHoje: number;
+  funil: EtapaFunil[];
+  em: string;
+}> | null = null;
+let cacheCarrinhos: Cache<CarrinhoAbandonado[]> | null = null;
 let cacheMock: Cache<DadosPainel> | null = null;
 
 export function invalidarCache() {
   cacheVendas = null;
+  cacheCarrinhos = null;
   cacheMock = null;
+}
+
+/**
+ * Carrinho abandonado so e "abandonado" depois de um tempo parado, entao
+ * nao precisa da mesma pressa das vendas. 5 min e suficiente.
+ */
+async function carrinhosComCache(avisos: string[]): Promise<CarrinhoAbandonado[]> {
+  if (cacheCarrinhos && cacheCarrinhos.expiraEm > Date.now()) return cacheCarrinhos.dados;
+  const { buscarCarrinhosAbandonados } = await import("./nuvemshop");
+  const dados = await buscarCarrinhosAbandonados(diasDaSemana()[0]).catch(
+    (e: Error) => {
+      avisos.push(`Carrinhos: ${e.message}`);
+      return cacheCarrinhos?.dados ?? [];
+    }
+  );
+  cacheCarrinhos = { dados, expiraEm: Date.now() + 300000 };
+  return dados;
 }
 
 async function vendasComCache(
@@ -75,8 +107,8 @@ async function vendasComCache(
 
 async function anunciosComCache(avisos: string[]) {
   if (cacheAnuncios && cacheAnuncios.expiraEm > Date.now()) return cacheAnuncios.dados;
-  const { anunciosDaSemana, gastoDeHoje } = await import("./meta");
-  const [anuncios, gastoHoje] = await Promise.all([
+  const { anunciosDaSemana, funilDaSemana, gastoDeHoje } = await import("./meta");
+  const [anuncios, gastoHoje, funilBruto] = await Promise.all([
     anunciosDaSemana().catch((e: Error) => {
       avisos.push(`Anuncios: ${e.message}`);
       return cacheAnuncios?.dados.anuncios ?? [];
@@ -85,8 +117,15 @@ async function anunciosComCache(avisos: string[]) {
       avisos.push(`Gasto de hoje: ${e.message}`);
       return cacheAnuncios?.dados.gastoHoje ?? 0;
     }),
+    funilDaSemana().catch((e: Error) => {
+      avisos.push(`Funil: ${e.message}`);
+      return { etapas: [], gasto: 0 };
+    }),
   ]);
-  const dados = { anuncios, gastoHoje, em: new Date().toISOString() };
+  const funil = funilBruto.etapas.length
+    ? montarFunil(funilBruto.etapas, funilBruto.gasto)
+    : (cacheAnuncios?.dados.funil ?? []);
+  const dados = { anuncios, gastoHoje, funil, em: new Date().toISOString() };
   cacheAnuncios = {
     dados,
     expiraEm: Date.now() + INTEGRACAO.intervaloAnunciosMin * 60000,
@@ -110,6 +149,8 @@ function montar(
   anuncios: ReturnType<typeof mockAnuncios>,
   serie: ReturnType<typeof mockSerie>,
   ultimas: Venda[],
+  funil: EtapaFunil[],
+  carrinhos: CarrinhoAbandonado[],
   avisos: string[],
   mock: boolean
 ): DadosPainel {
@@ -150,6 +191,13 @@ function montar(
     serie14Dias: serie,
     anuncios,
     ultimasVendas: ultimas,
+    funil,
+    carrinhos: {
+      quantidade: carrinhos.length,
+      valorPerdido: carrinhos.reduce((t, c) => t + c.valor, 0),
+      comContato: carrinhos.filter((c) => c.temContato).length,
+      ultimos: carrinhos.slice(0, 6),
+    },
   };
 }
 
@@ -175,6 +223,8 @@ function montarMock(): DadosPainel {
     mockAnuncios(),
     serieAjustada,
     mockUltimasVendas(10),
+    montarFunil(mockFunil(), serie.reduce((t, d) => t + d.gasto, 0)),
+    mockCarrinhos(),
     [],
     true
   );
@@ -184,9 +234,10 @@ async function montarReal(): Promise<DadosPainel> {
   const dias14 = ultimosDias(14);
   const avisos: string[] = [];
 
-  const [pedidos, dadosAnuncio] = await Promise.all([
+  const [pedidos, dadosAnuncio, carrinhos] = await Promise.all([
     vendasComCache(avisos),
     anunciosComCache(avisos),
+    carrinhosComCache(avisos),
   ]);
   const { anuncios, gastoHoje } = dadosAnuncio;
 
@@ -206,7 +257,17 @@ async function montarReal(): Promise<DadosPainel> {
 
   const ultimas = pedidos.slice(0, 10);
 
-  const painel = montar(pedidos, gastoHoje, anuncios, serie, ultimas, avisos, false);
+  const painel = montar(
+    pedidos,
+    gastoHoje,
+    anuncios,
+    serie,
+    ultimas,
+    dadosAnuncio.funil,
+    carrinhos,
+    avisos,
+    false
+  );
   // a hora mostrada no rodape e a da leitura da Meta, nao a de agora
   painel.atualizadoEm = dadosAnuncio.em;
   return painel;

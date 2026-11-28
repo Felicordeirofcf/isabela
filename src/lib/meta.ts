@@ -41,13 +41,27 @@ const COMPRA = [
   "offsite_conversion.fb_pixel_purchase",
   "onsite_web_purchase",
 ];
+const CARRINHO = [
+  "add_to_cart",
+  "offsite_conversion.fb_pixel_add_to_cart",
+  "onsite_web_add_to_cart",
+];
+const PRODUTO = [
+  "view_content",
+  "offsite_conversion.fb_pixel_view_content",
+];
+const SITE = ["landing_page_view"];
+const CLIQUE_LINK = ["link_click"];
 
 async function insights(params: Record<string, string>): Promise<LinhaApi[]> {
   const url = new URL(
     `https://graph.facebook.com/${INTEGRACAO.metaApiVersion}/act_${INTEGRACAO.metaAdAccountId}/insights`
   );
   url.searchParams.set("level", "ad");
-  url.searchParams.set("fields", "ad_id,ad_name,spend,clicks,actions");
+  url.searchParams.set(
+    "fields",
+    "ad_id,ad_name,spend,clicks,impressions,actions"
+  );
   url.searchParams.set("limit", "200");
   url.searchParams.set("access_token", token());
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -58,6 +72,40 @@ async function insights(params: Record<string, string>): Promise<LinhaApi[]> {
   }
   const json = (await res.json()) as { data?: LinhaApi[] };
   return json.data ?? [];
+}
+
+/**
+ * O caminho da pessoa ate a compra, nos ultimos 7 dias, somado na conta.
+ *
+ * Cada etapa so aparece se o pixel estiver mandando aquele evento. Etapa
+ * que nunca disparou e omitida em vez de mostrar zero - zero faria parecer
+ * que ninguem passou ali, quando na verdade ninguem esta medindo.
+ * A excecao e a compra, que fica sempre, mesmo em zero: e a pergunta que
+ * ela veio responder.
+ */
+export async function funilDaSemana(): Promise<{
+  etapas: Array<{ id: string; pessoas: number }>;
+  gasto: number;
+}> {
+  const linhas = await insights({ date_preset: "last_7d" });
+  const gasto = linhas.reduce((t, l) => t + (Number(l.spend) || 0), 0);
+  const soma = (tipos: string[]) =>
+    linhas.reduce((t, l) => t + valorDaAcao(l.actions, tipos), 0);
+
+  const cliques =
+    soma(CLIQUE_LINK) || linhas.reduce((t, l) => t + (Number(l.clicks) || 0), 0);
+
+  return {
+    etapas: [
+      { id: "clique", pessoas: cliques },
+      { id: "site", pessoas: soma(SITE) },
+      { id: "produto", pessoas: soma(PRODUTO) },
+      { id: "carrinho", pessoas: soma(CARRINHO) },
+      { id: "checkout", pessoas: soma(CHECKOUT) },
+      { id: "compra", pessoas: soma(COMPRA) },
+    ],
+    gasto,
+  };
 }
 
 /** Gasto de hoje, somado em toda a conta */
@@ -89,6 +137,7 @@ export async function anunciosDaSemana(): Promise<Anuncio[]> {
       cliques: Number(l.clicks) || 0,
       checkouts: valorDaAcao(l.actions, CHECKOUT),
       vendas: valorDaAcao(l.actions, COMPRA),
+      carrinhos: valorDaAcao(l.actions, CARRINHO),
       diasCustoVendaAlto: d.venda,
       diasCustoCheckoutAlto: d.checkout,
     };

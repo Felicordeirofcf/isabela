@@ -209,3 +209,58 @@ export function desdeQuando(iso: string, agora = new Date()): string {
   const resto = min % 60;
   return resto === 0 ? `há ${h} h` : `há ${h} h ${resto} min`;
 }
+
+/** Como cada etapa do funil aparece para ela, sem jargao de tráfego */
+export const ROTULO_ETAPA: Record<string, string> = {
+  clique: "Clicaram no anúncio",
+  site: "Abriram o site",
+  produto: "Olharam o produto",
+  carrinho: "Puseram no carrinho",
+  checkout: "Foram pagar",
+  compra: "Compraram",
+};
+
+/**
+ * Monta o funil com as taxas entre etapas.
+ *
+ * Etapa com zero pessoas e descartada, porque quase sempre significa que
+ * o pixel nao esta mandando aquele evento - e nao que ninguem passou ali.
+ * Mostrar zero faria ela achar que o site esta quebrado. A compra fica
+ * sempre, mesmo zerada.
+ */
+export function montarFunil(
+  etapas: Array<{ id: string; pessoas: number }>,
+  gasto: number
+): import("./types").EtapaFunil[] {
+  const validas = etapas.filter((e, i) => e.pessoas > 0 || i === etapas.length - 1);
+
+  return validas.map((e, i) => {
+    const anterior = i > 0 ? validas[i - 1].pessoas : null;
+    return {
+      id: e.id as import("./types").EtapaFunil["id"],
+      rotulo: ROTULO_ETAPA[e.id] ?? e.id,
+      pessoas: e.pessoas,
+      taxa: anterior && anterior > 0 ? (e.pessoas / anterior) * 100 : null,
+      custoPorPessoa: e.pessoas > 0 && gasto > 0 ? gasto / e.pessoas : null,
+    };
+  });
+}
+
+/**
+ * Onde o funil mais vaza: a passagem com a pior taxa de aproveitamento,
+ * ignorando a primeira etapa (que nao tem anterior).
+ * So aponta se houver gente suficiente para a conta significar algo.
+ */
+export function maiorVazamento(
+  funil: import("./types").EtapaFunil[]
+): { de: string; para: string; taxa: number } | null {
+  let pior: { de: string; para: string; taxa: number } | null = null;
+  for (let i = 1; i < funil.length; i++) {
+    const etapa = funil[i];
+    if (etapa.taxa === null || funil[i - 1].pessoas < 10) continue;
+    if (!pior || etapa.taxa < pior.taxa) {
+      pior = { de: funil[i - 1].rotulo, para: etapa.rotulo, taxa: etapa.taxa };
+    }
+  }
+  return pior;
+}

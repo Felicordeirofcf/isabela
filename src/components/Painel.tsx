@@ -7,6 +7,8 @@ import type { DadosPainel } from "@/lib/types";
 import BlocoHoje from "./BlocoHoje";
 import BlocoSemana from "./BlocoSemana";
 import BlocoAnuncios from "./BlocoAnuncios";
+import BlocoFunil from "./BlocoFunil";
+import BlocoCarrinhos from "./BlocoCarrinhos";
 import BlocoVendas from "./BlocoVendas";
 
 const RECARGA_MS = 60000;
@@ -82,6 +84,8 @@ export default function Painel() {
       <BlocoHoje hoje={dados.hoje} />
       <BlocoSemana semana={dados.semana} serie={dados.serie14Dias} />
       <BlocoAnuncios anuncios={dados.anuncios} />
+      <BlocoFunil funil={dados.funil} />
+      <BlocoCarrinhos carrinhos={dados.carrinhos} />
       <BlocoVendas vendas={dados.ultimasVendas} />
 
       <div className="rodape">

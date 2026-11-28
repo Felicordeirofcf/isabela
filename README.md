@@ -14,7 +14,7 @@ relance se o dia está dando lucro.
 | `src/lib/nuvemshop.ts` | Pedidos (só pagos e não cancelados). |
 | `src/lib/meta.ts` | Gasto, cliques, checkouts e vendas por anúncio. |
 | `src/lib/auth.ts` + `src/middleware.ts` | Senha única e o porteiro das rotas. |
-| `src/components/` | Os 4 blocos do painel. |
+| `src/components/` | Os 6 blocos do painel. |
 
 ## Rodar na sua máquina
 
@@ -39,6 +39,29 @@ Com `USAR_MOCK=1` não chama API nenhuma — o layout fica pronto sem token.
 | `META_ACCESS_TOKEN` | com `USAR_MOCK=0` | Token de longa duração com `ads_read`. |
 | `META_API_VERSION` | não | Padrão `v21.0`. |
 | `CRON_SECRET` | não | A Vercel preenche sozinha; protege a rota do cron. |
+
+## Rastreio de ponta a ponta
+
+O painel acompanha a pessoa do clique até o pagamento, em dois blocos:
+
+**O caminho até a compra** — clicou no anúncio → abriu o site → olhou o
+produto → pôs no carrinho → foi pagar → comprou. Cada etapa mostra quanta
+gente chegou ali, que percentual veio da etapa anterior, e quanto custou
+em anúncio cada pessoa. O painel aponta sozinho onde mais se perde gente.
+
+Vem dos eventos do pixel `1661730485357817`: `LinkClick`,
+`LandingPageView`, `ViewContent`, `AddToCart`, `InitiateCheckout`,
+`Purchase`. **Etapa que o pixel não manda é omitida, não zerada** — zero
+faria parecer que ninguém passou ali, quando na verdade ninguém está
+medindo. Se faltar alguma etapa no painel, é o pixel que não está
+disparando aquele evento no site.
+
+**Carrinhos deixados pelo caminho** — vem do endpoint `/checkouts` da
+Nuvemshop, que são carrinhos montados e não fechados. Mostra quanto ficou
+na mesa e, principalmente, quantas dessas pessoas deixaram contato: essas
+dá para chamar no WhatsApp, e recuperar não custa anúncio nenhum.
+Carrinho que virou venda é filtrado duas vezes (pelo endpoint e por
+`completed_at`) para não contar como perda o que foi ganho.
 
 ## De onde sai o token da Nuvemshop
 
@@ -79,6 +102,8 @@ isso.
 - **Criativo vencedor** é quem traz a venda mais barata. Sem nenhuma venda,
   é quem traz o checkout mais barato. Sem checkout nenhum, não há
   vencedor — o painel não premia quem só gastou.
+- **Carrinhos com cache de 5 min.** Carrinho só é "abandonado" depois de
+  um tempo parado, então não precisa da pressa das vendas.
 - **Dois caches, duas velocidades.** Vendas valem 60 s (a Nuvemshop
   responde na hora); anúncios valem 15 min (a Meta demora para fechar os
   números de qualquer jeito). Por isso o webhook é um atalho, não a
