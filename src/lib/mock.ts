@@ -1,0 +1,150 @@
+import { METAS, PRODUTOS } from "@/config/negocio";
+import type { Anuncio, FormaPagamento, SerieDia, Venda } from "./types";
+import { diaDe, hojeISO, ultimosDias } from "./calc";
+
+/** PRNG com semente - mesmo dia gera sempre os mesmos numeros */
+function rng(semente: string) {
+  let h = 2166136261;
+  for (let i = 0; i < semente.length; i++) {
+    h ^= semente.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    return ((h >>> 0) % 100000) / 100000;
+  };
+}
+
+const PAGAMENTOS: FormaPagamento[] = ["Pix", "Cartao", "Pix", "Cartao", "Boleto"];
+
+const KIT = PRODUTOS.kit2cortininhas;
+
+function vendasDoDia(dia: string): Venda[] {
+  const r = rng(`v-${dia}`);
+  const qtd = Math.floor(r() * 3.4); // 0 a 3 vendas por dia
+  const vendas: Venda[] = [];
+  for (let i = 0; i < qtd; i++) {
+    const hora = 9 + Math.floor(r() * 13);
+    const minuto = Math.floor(r() * 60);
+    const kits = r() > 0.85 ? 2 : 1;
+    vendas.push({
+      id: `${dia.replace(/-/g, "")}-${i + 1}`,
+      criadoEm: `${dia}T${String(hora).padStart(2, "0")}:${String(minuto).padStart(
+        2,
+        "0"
+      )}:00-03:00`,
+      produto: KIT.nome,
+      valor: KIT.preco * kits,
+      margem: KIT.margem * kits,
+      formaPagamento: PAGAMENTOS[Math.floor(r() * PAGAMENTOS.length)],
+      quantidadeKits: kits,
+    });
+  }
+  return vendas.sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+}
+
+function gastoDoDia(dia: string): number {
+  const r = rng(`g-${dia}`);
+  // gira em torno do orcamento diario, nunca muito acima
+  return Number((METAS.orcamentoDiario * (0.82 + r() * 0.22)).toFixed(2));
+}
+
+export function mockVendas(dias: string[]): Venda[] {
+  return dias.flatMap(vendasDoDia);
+}
+
+export function mockSerie(dias: string[]): SerieDia[] {
+  return dias.map((dia) => {
+    const v = vendasDoDia(dia);
+    return {
+      dia,
+      vendas: v.length,
+      valor: v.reduce((t, x) => t + x.valor, 0),
+      gasto: gastoDoDia(dia),
+    };
+  });
+}
+
+export function mockGastoHoje(): number {
+  // o dia esta em andamento - gasta proporcional a hora
+  const agora = new Date();
+  const horaLocal = Number(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      hour12: false,
+    }).format(agora)
+  );
+  const fracao = Math.min(1, Math.max(0.08, horaLocal / 22));
+  return Number((gastoDoDia(hojeISO()) * fracao).toFixed(2));
+}
+
+export function mockAnuncios(): Anuncio[] {
+  const dias = ultimosDias(7);
+  const vendasSemana = mockVendas(dias);
+  const gastoSemana = dias.reduce((t, d) => t + gastoDoDia(d), 0) + mockGastoHoje();
+
+  // 3 criativos: um bom, um medio, um para cortar
+  const reparticao = [0.46, 0.33, 0.21];
+  const vendasPorAnuncio = [
+    Math.ceil(vendasSemana.length * 0.62),
+    Math.floor(vendasSemana.length * 0.38),
+    0,
+  ];
+
+  const base: Array<Omit<Anuncio, "gasto" | "vendas">> = [
+    {
+      id: "ad_7781",
+      nome: "Cortininha - video praia",
+      criativo: "Video 15s praia",
+      ativo: true,
+      cliques: 214,
+      checkouts: 11,
+      diasCustoVendaAlto: 0,
+      diasCustoCheckoutAlto: 0,
+    },
+    {
+      id: "ad_7782",
+      nome: "Cortininha - carrossel cores",
+      criativo: "Carrossel 4 cores",
+      ativo: true,
+      cliques: 148,
+      checkouts: 6,
+      diasCustoVendaAlto: 0,
+      diasCustoCheckoutAlto: 3,
+    },
+    {
+      id: "ad_7783",
+      nome: "Cortininha - foto estudio",
+      criativo: "Foto estudio",
+      ativo: true,
+      cliques: 61,
+      checkouts: 0,
+      diasCustoVendaAlto: 0,
+      diasCustoCheckoutAlto: 0,
+    },
+  ];
+
+  return base.map((a, i) => ({
+    ...a,
+    gasto: Number((gastoSemana * reparticao[i]).toFixed(2)),
+    vendas: vendasPorAnuncio[i],
+  }));
+}
+
+export function mockUltimasVendas(limite = 10): Venda[] {
+  return mockVendas(ultimosDias(14))
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+    .slice(0, limite);
+}
+
+export function mockVendasDeHoje(): Venda[] {
+  const hoje = hojeISO();
+  const agora = new Date();
+  // so conta as vendas cuja hora ja passou
+  return vendasDoDia(hoje).filter((v) => new Date(v.criadoEm) <= agora);
+}
+
+export { diaDe };

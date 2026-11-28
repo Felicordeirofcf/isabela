@@ -1,0 +1,104 @@
+import { METAS } from "@/config/negocio";
+import {
+  alertasDeCorte,
+  anuncioVencedor,
+  custoPorCheckout,
+  realCurto,
+} from "@/lib/calc";
+import type { Anuncio } from "@/lib/types";
+
+export default function BlocoAnuncios({ anuncios }: { anuncios: Anuncio[] }) {
+  const vencedor = anuncioVencedor(anuncios);
+  const alertas = alertasDeCorte(anuncios);
+  const idsComAlerta = new Set(alertas.map((a) => a.anuncioId));
+
+  return (
+    <section className="bloco">
+      <h2>Os anúncios</h2>
+
+      {alertas.map((a, i) => (
+        <div className="alerta" key={`${a.anuncioId}-${i}`}>
+          <span className="icone" aria-hidden>
+            ⚠️
+          </span>
+          <div>
+            <span className="titulo">
+              {a.anuncioNome} · {a.regra}
+            </span>
+            <span className="detalhe">{a.detalhe} Vale pausar.</span>
+          </div>
+        </div>
+      ))}
+
+      {anuncios.length === 0 && (
+        <div className="cartao vazio">Nenhum anúncio rodando nos últimos 7 dias.</div>
+      )}
+
+      {anuncios.map((a) => {
+        const cpc = custoPorCheckout(a.gasto, a.checkouts);
+        const ehVencedor = a.id === vencedor;
+        return (
+          <article
+            className={`anuncio${ehVencedor ? " anuncio-vencedor" : ""}`}
+            key={a.id}
+          >
+            <div className="anuncio-cabeca">
+              <span className="anuncio-nome">{a.criativo || a.nome}</span>
+              {ehVencedor && <span className="selo selo-vencedor">Ganhando</span>}
+              {!ehVencedor && idsComAlerta.has(a.id) && (
+                <span className="selo selo-corte">Pausar</span>
+              )}
+            </div>
+
+            <div className="anuncio-grade">
+              <div className="anuncio-item">
+                <span className="r">Gasto</span>
+                <span className="v">{realCurto(a.gasto)}</span>
+              </div>
+              <div className="anuncio-item">
+                <span className="r">Cliques</span>
+                <span className="v">{a.cliques}</span>
+              </div>
+              <div className="anuncio-item">
+                <span className="r">Checkouts</span>
+                <span className="v">{a.checkouts}</span>
+              </div>
+              <div className="anuncio-item">
+                <span className="r">Por checkout</span>
+                <span
+                  className="v"
+                  style={{
+                    color:
+                      cpc !== null && cpc > 15
+                        ? "var(--coral-texto)"
+                        : "var(--marrom)",
+                  }}
+                >
+                  {cpc === null ? "—" : realCurto(cpc)}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="linha-apoio"
+              style={{ marginTop: 11, paddingTop: 10, borderTop: "1px solid var(--borda)" }}
+            >
+              <span>
+                {a.vendas === 0
+                  ? "nenhuma venda"
+                  : `${a.vendas} venda${a.vendas > 1 ? "s" : ""}`}
+              </span>
+              <span>
+                {a.vendas > 0
+                  ? `${realCurto(a.gasto / a.vendas)} por venda${
+                      a.gasto / a.vendas > METAS.tetoCustoPorVenda ? " · acima do teto" : ""
+                    }`
+                  : ""}
+              </span>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
