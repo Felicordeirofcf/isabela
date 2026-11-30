@@ -3,6 +3,7 @@ import {
   alertasDeCorte,
   anuncioVencedor,
   custoPorCheckout,
+  real,
   realCurto,
 } from "@/lib/calc";
 import type { Anuncio } from "@/lib/types";
@@ -86,7 +87,13 @@ export default function BlocoAnuncios({
           >
             <div className="anuncio-cabeca">
               <span className="anuncio-nome">{a.criativo || a.nome}</span>
-              {ehVencedor && <span className="selo selo-vencedor">Ganhando</span>}
+              {ehVencedor && (
+                <span className="selo selo-vencedor">
+                  {a.vendas > 0 && a.gasto / a.vendas > METAS.tetoCustoPorVenda
+                    ? "Melhor"
+                    : "Ganhando"}
+                </span>
+              )}
               {!ehVencedor && idsComAlerta.has(a.id) && (
                 <span className="selo selo-corte">Pausar</span>
               )}
@@ -132,7 +139,7 @@ export default function BlocoAnuncios({
               </span>
               <span>
                 {a.vendas > 0
-                  ? `${realCurto(a.gasto / a.vendas)} por venda${
+                  ? `${real(a.gasto / a.vendas)} por venda${
                       a.gasto / a.vendas > METAS.tetoCustoPorVenda ? " · acima do teto" : ""
                     }`
                   : ""}
