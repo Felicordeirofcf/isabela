@@ -101,7 +101,11 @@ export function invalidarCache() {
 async function carrinhosComCache(avisos: string[]): Promise<CarrinhoAbandonado[]> {
   if (cacheCarrinhos && cacheCarrinhos.expiraEm > Date.now()) return cacheCarrinhos.dados;
   const { buscarCarrinhosAbandonados } = await import("./nuvemshop");
-  const dados = await buscarCarrinhosAbandonados(diasDaSemana()[0]).catch(
+  // 7 dias corridos de verdade, SEM o corte de INICIO_CONTAGEM: carrinho
+  // abandonado nao e contabilidade, e lista de gente para chamar. Quem
+  // montou carrinho dia 25 continua existindo e pode comprar hoje.
+  const desde = hojeISO(new Date(Date.now() - 6 * 86400000));
+  const dados = await buscarCarrinhosAbandonados(desde).catch(
     (e: Error) => {
       avisos.push(amigavel("os carrinhos", e));
       return cacheCarrinhos?.dados ?? [];
