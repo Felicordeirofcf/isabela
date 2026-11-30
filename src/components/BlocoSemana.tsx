@@ -51,6 +51,7 @@ export default function BlocoSemana({
           <span>{realCurto(semana.valor)} vendidos</span>
         </div>
 
+        {comparativo.existe && (
         <div className="comparativo">
           Semana passada:{" "}
           <strong>
@@ -68,6 +69,7 @@ export default function BlocoSemana({
             </span>
           )}
         </div>
+        )}
       </div>
 
       <div className="grade2" style={{ marginBottom: 12 }}>

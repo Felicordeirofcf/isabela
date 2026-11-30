@@ -253,6 +253,7 @@ function montar(
       lucro: gastoSemana === null ? null : somaMargem(vendasSemana) - gastoSemana,
     },
     comparativo: {
+      existe: diasAnteriores.length > 0,
       kitsAnterior,
       valorAnterior: somaValor(vendasAnterior),
       variacaoKits:

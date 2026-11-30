@@ -50,6 +50,15 @@ export const PRODUTOS: Record<string, Produto> = {
  */
 export const MARGEM_PADRAO_PERCENTUAL = 0.485;
 
+/**
+ * Data em que a operacao atual comecou a ser ajustada (YYYY-MM-DD).
+ * Nada antes disso entra na conta do painel: gasto de anuncio antigo e
+ * venda atribuida a criativo que nao roda mais sujavam o resultado e
+ * faziam aparecer venda que a Isabella nao reconhecia.
+ * Para voltar a contar tudo, deixe uma string vazia.
+ */
+export const INICIO_CONTAGEM = "2026-11-28";
+
 export const METAS = {
   /** Teto desejado de custo por venda (R$). Acima disso a venda fica magra. */
   tetoCustoPorVenda: 36,

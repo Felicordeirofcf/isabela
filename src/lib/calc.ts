@@ -1,5 +1,6 @@
 import {
   FAIXA_RESULTADO,
+  INICIO_CONTAGEM,
   MARGEM_PADRAO_PERCENTUAL,
   PRODUTOS,
   REGRAS_CORTE,
@@ -22,19 +23,36 @@ export function diaDe(iso: string): string {
   return hojeISO(new Date(iso));
 }
 
-/** Os 7 dias ANTERIORES aos 7 atuais (dia 8 ao dia 14 para tras) */
+/**
+ * Os 7 dias ANTERIORES aos 7 atuais (dia 8 ao dia 14 para tras).
+ * Com INICIO_CONTAGEM recente a janela de 14 dias encolhe junto com a de
+ * 7, e um slice fixo devolveria os MESMOS dias da semana atual - o painel
+ * compararia a semana com ela mesma e diria "igual" para sempre. Entao
+ * tira explicitamente os dias da semana atual; se nao sobrar nada, nao ha
+ * periodo anterior para comparar.
+ */
 export function diasSemanaAnterior(agora = new Date()): string[] {
-  return ultimosDias(14, agora).slice(0, 7);
+  const atuais = new Set(diasDaSemana(agora));
+  return ultimosDias(14, agora).filter((d) => !atuais.has(d));
 }
 
-/** Lista dos ultimos N dias (YYYY-MM-DD), do mais antigo ao mais novo */
+/**
+ * Lista dos ultimos N dias (YYYY-MM-DD), do mais antigo ao mais novo.
+ * Nunca anda para tras de INICIO_CONTAGEM: antes dessa data a operacao
+ * era outra, e misturar os dois periodos fazia o painel mostrar gasto e
+ * venda que a Isabella nao reconhecia como dela.
+ */
 export function ultimosDias(n: number, agora = new Date()): string[] {
   const dias: string[] = [];
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(agora.getTime() - i * 86400000);
-    dias.push(hojeISO(d));
+    const dia = hojeISO(d);
+    if (INICIO_CONTAGEM && dia < INICIO_CONTAGEM) continue;
+    dias.push(dia);
   }
-  return dias;
+  // Se o corte comeu tudo (relogio adiantado, data mal posta), devolve ao
+  // menos o dia de hoje - lista vazia viraria janela invalida na Meta.
+  return dias.length > 0 ? dias : [hojeISO(agora)];
 }
 
 /**

@@ -109,6 +109,8 @@ export type DadosPainel = {
   };
   /** Os 7 dias anteriores aos 7 atuais, para dizer se melhorou ou piorou */
   comparativo: {
+    /** false quando ainda nao ha periodo anterior (INICIO_CONTAGEM recente) */
+    existe: boolean;
     kitsAnterior: number;
     valorAnterior: number;
     /** Variacao percentual de kits. null quando a semana anterior foi zero */
