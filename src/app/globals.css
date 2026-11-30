@@ -80,6 +80,15 @@ body {
   margin: 0 0 12px 4px;
 }
 
+/* Diz o periodo que o bloco mede. Sem isso, "0 vendas na semana" em cima
+   e "1 compraram" embaixo pareciam se contradizer - sao janelas diferentes. */
+.periodo-bloco {
+  font-size: 12px;
+  color: var(--marrom-medio);
+  opacity: 0.75;
+  margin: -8px 0 12px 4px;
+}
+
 .cartao {
   background: var(--branco);
   border-radius: var(--raio);

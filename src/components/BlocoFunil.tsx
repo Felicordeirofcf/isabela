@@ -46,6 +46,7 @@ export default function BlocoFunil({
   return (
     <section className="bloco">
       <h2>O caminho até a compra</h2>
+      <p className="periodo-bloco">nos últimos 7 dias</p>
 
       <div className="cartao">
         {funil.map((e, i) => {
