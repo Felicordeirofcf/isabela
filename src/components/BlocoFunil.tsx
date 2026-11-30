@@ -1,5 +1,16 @@
-import { maiorVazamento, realCurto } from "@/lib/calc";
+import { diasDaSemana, maiorVazamento, realCurto } from "@/lib/calc";
 import type { EtapaFunil } from "@/lib/types";
+
+/**
+ * Quantos dias o funil esta realmente medindo. Com INICIO_CONTAGEM recente
+ * a janela e menor que 7, e um texto fixo "nos ultimos 7 dias" mentiria.
+ */
+function rotuloPeriodo(): string {
+  const n = diasDaSemana().length;
+  if (n <= 1) return "hoje";
+  if (n === 2) return "ontem e hoje";
+  return `nos últimos ${n} dias`;
+}
 
 /**
  * O caminho da pessoa ate a compra. Barras que vao afunilando, com quantas
@@ -46,7 +57,7 @@ export default function BlocoFunil({
   return (
     <section className="bloco">
       <h2>O caminho até a compra</h2>
-      <p className="periodo-bloco">nos últimos 7 dias</p>
+      <p className="periodo-bloco">{rotuloPeriodo()}</p>
 
       <div className="cartao">
         {funil.map((e, i) => {
