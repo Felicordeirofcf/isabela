@@ -52,12 +52,35 @@ export default function BlocoAnuncios({
   }
 
   const vencedor = anuncioVencedor(anuncios);
+  const totalImpressoes = anuncios.reduce((t, a) => t + a.impressoes, 0);
+  const totalCliques = anuncios.reduce((t, a) => t + a.cliques, 0);
   const alertas = alertasDeCorte(anuncios);
   const idsComAlerta = new Set(alertas.map((a) => a.anuncioId));
 
   return (
     <section className="bloco">
       <h2>Os anúncios</h2>
+
+      {anuncios.length > 0 && (
+        <div className="grade2" style={{ marginBottom: 12 }}>
+          <div className="cartao metrica">
+            <span className="rotulo">Apareceu</span>
+            <span className="numero">
+              {totalImpressoes.toLocaleString("pt-BR")}
+            </span>
+            <span className="apoio">vezes na tela de alguém</span>
+          </div>
+          <div className="cartao metrica">
+            <span className="rotulo">Levou ao site</span>
+            <span className="numero">{totalCliques}</span>
+            <span className="apoio">
+              {totalImpressoes > 0
+                ? `${((totalCliques / totalImpressoes) * 100).toFixed(1)}% de quem viu`
+                : "ninguém clicou ainda"}
+            </span>
+          </div>
+        </div>
+      )}
 
       {alertas.map((a, i) => (
         <div className="alerta" key={`${a.anuncioId}-${i}`}>
@@ -103,6 +126,10 @@ export default function BlocoAnuncios({
               <div className="anuncio-item">
                 <span className="r">Gasto</span>
                 <span className="v">{realCurto(a.gasto)}</span>
+              </div>
+              <div className="anuncio-item">
+                <span className="r">Apareceu</span>
+                <span className="v">{a.impressoes.toLocaleString("pt-BR")}</span>
               </div>
               <div className="anuncio-item">
                 <span className="r">Cliques</span>

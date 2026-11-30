@@ -346,10 +346,18 @@ body {
   color: #4a1715;
 }
 
+/* 5 metricas: no celular viram 3 + 2 (uma linha de 5 ficaria ilegivel a
+   390px); a partir de 620px cabem as 5 lado a lado. */
 .anuncio-grade {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 8px;
+}
+
+@media (min-width: 620px) {
+  .anuncio-grade {
+    grid-template-columns: repeat(5, 1fr);
+  }
 }
 
 .anuncio-item .r {

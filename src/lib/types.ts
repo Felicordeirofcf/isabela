@@ -19,6 +19,8 @@ export type Anuncio = {
   criativo: string;
   ativo: boolean;
   gasto: number;
+  /** Quantas vezes o anuncio apareceu na tela de alguem (impressoes) */
+  impressoes: number;
   cliques: number;
   checkouts: number;
   vendas: number;

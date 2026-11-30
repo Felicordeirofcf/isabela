@@ -15,6 +15,7 @@ type LinhaApi = {
   ad_id: string;
   ad_name: string;
   spend?: string;
+  impressions?: string;
   clicks?: string;
   inline_link_clicks?: string;
   actions?: AcaoApi[];
@@ -95,7 +96,7 @@ async function insights(params: Record<string, string>): Promise<LinhaApi[]> {
   url.searchParams.set("level", "ad");
   url.searchParams.set(
     "fields",
-    "ad_id,ad_name,spend,clicks,inline_link_clicks,actions"
+    "ad_id,ad_name,spend,impressions,clicks,inline_link_clicks,actions"
   );
   url.searchParams.set("limit", "200");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -203,6 +204,7 @@ export async function anunciosDaSemana(): Promise<Anuncio[]> {
       criativo: l.ad_name,
       ativo: true,
       gasto,
+      impressoes: Number(l.impressions) || 0,
       cliques: cliquesNoLink(l),
       checkouts: valorDaAcao(l.actions, CHECKOUT),
       vendas: valorDaAcao(l.actions, COMPRA),
