@@ -172,12 +172,28 @@ export async function funilDaSemana(): Promise<{
  *   venda". Com orcamento de R$ 30/dia, 7 dias nunca chegam a R$ 250 -
  *   essas duas regras ficavam matematicamente impossiveis de disparar.
  */
-export async function anunciosDaSemana(): Promise<Anuncio[]> {
-  const [agregado, porDia, desdeSempre] = await Promise.all([
+export async function anunciosDaSemana(): Promise<{
+  anuncios: Anuncio[];
+  gastoPorDia: Map<string, number>;
+}> {
+  const [agregado, porDia, desdeSempre, status] = await Promise.all([
     insights({ time_range: janela(7) }),
     insights({ time_range: janela(7), time_increment: "1" }),
     insights({ date_preset: "maximum" }).catch(() => [] as LinhaApi[]),
+    statusDosAnuncios().catch(() => new Map<string, boolean>()),
   ]);
+
+  // gasto REAL por dia. Antes a serie do painel rateava o total da semana
+  // em partes iguais, o que desenhava um grafico reto e escondia os dias
+  // em que a entrega parou.
+  const gastoPorDia = new Map<string, number>();
+  for (const l of porDia) {
+    if (!l.date_start) continue;
+    gastoPorDia.set(
+      l.date_start,
+      (gastoPorDia.get(l.date_start) ?? 0) + (Number(l.spend) || 0)
+    );
+  }
 
   const diasAltos = contarDiasSeguidosAltos(porDia);
 
@@ -190,7 +206,7 @@ export async function anunciosDaSemana(): Promise<Anuncio[]> {
     acumulado.set(l.ad_id, atual);
   }
 
-  return agregado.map((l) => {
+  const anuncios = agregado.map((l) => {
     const d = diasAltos.get(l.ad_id) ?? { venda: 0, checkout: 0 };
     const gasto = Number(l.spend) || 0;
     const total = acumulado.get(l.ad_id) ?? {
@@ -202,7 +218,9 @@ export async function anunciosDaSemana(): Promise<Anuncio[]> {
       id: l.ad_id,
       nome: l.ad_name,
       criativo: l.ad_name,
-      ativo: true,
+      // status REAL, vindo do endpoint /ads. Estava fixo em true, entao um
+      // anuncio pausado continuava aparecendo como ativo no painel.
+      ativo: status.get(l.ad_id) ?? false,
       gasto,
       impressoes: Number(l.impressions) || 0,
       cliques: cliquesNoLink(l),
@@ -216,6 +234,33 @@ export async function anunciosDaSemana(): Promise<Anuncio[]> {
       diasCustoCheckoutAlto: d.checkout,
     };
   });
+
+  return { anuncios, gastoPorDia };
+}
+
+/** effective_status por anuncio. ACTIVE e o unico que conta como ativo. */
+async function statusDosAnuncios(): Promise<Map<string, boolean>> {
+  const url = new URL(
+    `https://graph.facebook.com/${INTEGRACAO.metaApiVersion}/act_${INTEGRACAO.metaAdAccountId}/ads`
+  );
+  url.searchParams.set("fields", "id,effective_status");
+  url.searchParams.set("limit", "200");
+  const mapa = new Map<string, boolean>();
+  let proxima: string | null = url.toString();
+  for (let pagina = 0; proxima && pagina < 25; pagina++) {
+    const res: Response = await fetch(proxima, {
+      headers: { Authorization: `Bearer ${token()}` },
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`Meta ${res.status}`);
+    const json = (await res.json()) as {
+      data?: { id: string; effective_status?: string }[];
+      paging?: { next?: string };
+    };
+    for (const a of json.data ?? []) mapa.set(a.id, a.effective_status === "ACTIVE");
+    proxima = json.paging?.next ?? null;
+  }
+  return mapa;
 }
 
 /**

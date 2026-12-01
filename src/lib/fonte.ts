@@ -90,6 +90,8 @@ type Cache<T> = { dados: T; expiraEm: number };
 let cacheVendas: Cache<Venda[]> | null = null;
 let cacheAnuncios: Cache<{
   anuncios: Anuncio[];
+  /** gasto real por dia (YYYY-MM-DD), vindo da Meta com time_increment=1 */
+  gastoPorDia: Map<string, number>;
   gastoHoje: number | null;
   funil: EtapaFunil[];
   em: string;
@@ -157,6 +159,7 @@ async function anunciosComCache(avisos: string[]) {
     // sem token nao ha o que buscar - e nao e erro, e etapa pendente
     return {
       anuncios: [],
+      gastoPorDia: new Map<string, number>(),
       gastoHoje: null as number | null,
       funil: [],
       em: new Date().toISOString(),
@@ -165,10 +168,13 @@ async function anunciosComCache(avisos: string[]) {
   }
   const avisosAntes = avisos.length;
   const { anunciosDaSemana, funilDaSemana, gastoDeHoje } = await import("./meta");
-  const [anuncios, gastoHoje, funilBruto] = await Promise.all([
+  const [dadosAnuncios, gastoHoje, funilBruto] = await Promise.all([
     anunciosDaSemana().catch((e: Error) => {
       avisos.push(amigavel("os anúncios", e));
-      return cacheAnuncios?.dados.anuncios ?? [];
+      return {
+        anuncios: cacheAnuncios?.dados.anuncios ?? [],
+        gastoPorDia: cacheAnuncios?.dados.gastoPorDia ?? new Map<string, number>(),
+      };
     }),
     // null, nao 0: gasto desconhecido nao pode virar "lucro"
     gastoDeHoje().catch((e: Error) => {
@@ -185,7 +191,8 @@ async function anunciosComCache(avisos: string[]) {
     : (cacheAnuncios?.dados.funil ?? []);
   const falhou = avisos.length > avisosAntes;
   const dados = {
-    anuncios,
+    anuncios: dadosAnuncios.anuncios,
+    gastoPorDia: dadosAnuncios.gastoPorDia,
     gastoHoje,
     funil,
     avisos: avisos.slice(avisosAntes),
@@ -337,17 +344,16 @@ async function montarReal(): Promise<DadosPainel> {
   ]);
   const { anuncios, gastoHoje } = dadosAnuncio;
 
-  // serie de 14 dias montada das vendas reais; o gasto por dia vem rateado
-  // do total da semana quando a Meta responde, 0 quando nao responde
-  const gastoSemanaTotal = anuncios.reduce((t, a) => t + a.gasto, 0);
+  // serie de 14 dias: vendas reais da Nuvemshop + gasto REAL por dia da
+  // Meta. Antes o gasto era o total da semana dividido em partes iguais,
+  // o que desenhava uma linha reta e escondia o dia em que a entrega caiu.
   const serie = dias14.map((dia) => {
     const doDia = pedidos.filter((p) => diaDe(p.criadoEm) === dia);
-    const naSemana = diasDaSemana().includes(dia);
     return {
       dia,
       vendas: doDia.length,
       valor: somaValor(doDia),
-      gasto: naSemana ? gastoSemanaTotal / 7 : 0,
+      gasto: dadosAnuncio.gastoPorDia.get(dia) ?? 0,
     };
   });
 
