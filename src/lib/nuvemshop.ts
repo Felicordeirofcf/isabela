@@ -100,7 +100,13 @@ export async function buscarPedidos(desde: string): Promise<Venda[]> {
     });
 
     if (!res.ok) {
-      throw new Error(`Nuvemshop ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const corpo = (await res.text()).slice(0, 200);
+      // A Nuvemshop responde 404 "Last page is 0" quando a busca nao tem
+      // NENHUM resultado - nao e falha, e lista vazia. Tratar como erro
+      // fazia o painel dizer "nao consegui ler as vendas" justamente nos
+      // periodos sem venda, escondendo o fato atras de um problema tecnico.
+      if (res.status === 404 && /last page is 0/i.test(corpo)) break;
+      throw new Error(`Nuvemshop ${res.status}: ${corpo}`);
     }
 
     const lote = (await res.json()) as PedidoApi[];
@@ -161,8 +167,13 @@ export async function buscarCarrinhosAbandonados(
   });
 
   if (!res.ok) {
+    const corpo = (await res.text()).slice(0, 160);
+    // Mesmo caso dos pedidos: 404 "Last page is 0" e busca vazia, nao falha.
+    // Hoje nao aparece porque ha carrinhos, mas quebraria na primeira semana
+    // sem nenhum - e justo quando a tela precisa dizer "nenhum carrinho".
+    if (res.status === 404 && /last page is 0/i.test(corpo)) return [];
     throw new Error(
-      `Nuvemshop carrinhos ${res.status}: ${(await res.text()).slice(0, 160)}`
+      `Nuvemshop carrinhos ${res.status}: ${corpo}`
     );
   }
 
