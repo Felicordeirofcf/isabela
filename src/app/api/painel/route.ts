@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { obterPainel } from "@/lib/fonte";
+import { lerErrosCrus, obterPainel } from "@/lib/fonte";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    return NextResponse.json(await obterPainel(), {
+    const dados = await obterPainel();
+    const diag = new URL(req.url).searchParams.get("diag") === "1";
+    return NextResponse.json(diag ? { ...dados, errosCrus: lerErrosCrus() } : dados, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {

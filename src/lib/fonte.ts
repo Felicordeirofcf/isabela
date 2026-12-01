@@ -49,8 +49,21 @@ import {
  * reais. Inverter o padrao faz a falta de configuracao aparecer como
  * aviso honesto, e nao como numero bonito e falso.
  */
+/**
+ * Ultimos erros crus, para diagnostico. A tela so mostra a versao amigavel;
+ * isto aqui existe para quando a mensagem generica nao basta e e preciso
+ * saber o que a API respondeu de verdade. So sai em /api/painel?diag=1,
+ * que esta atras do login.
+ */
+const errosCrus: string[] = [];
+export function lerErrosCrus(): string[] {
+  return errosCrus.slice(-10);
+}
+
 /** Mensagem de erro em portugues de gente, sem corpo cru de API */
 function amigavel(oQue: string, e: Error): string {
+  errosCrus.push(`[${new Date().toISOString()}] ${oQue}: ${e.message}`);
+  if (errosCrus.length > 20) errosCrus.splice(0, errosCrus.length - 20);
   const m = e.message;
   if (m.includes("ausente")) return `Ainda não dá para mostrar ${oQue}: falta conectar.`;
   if (/\b(401|403)\b/.test(m)) return `Não consegui ler ${oQue}: o acesso expirou.`;
